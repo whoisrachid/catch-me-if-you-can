@@ -9,6 +9,7 @@ export class Controls {
     addEventListener('keydown', (e) => this.key(e)); addEventListener('keyup', (e) => { this.keys.delete(e.code); if (e.code === 'Tab') set({ board: false }); }); addEventListener('blur', () => { this.keys.clear(); set({ board: false }); });
     el.addEventListener('mousedown', (e) => { if (get().screen !== 'game' || get().touch) return; audio.unlock(); if (e.button === 2) this.aim = true; else if (e.button === 0) { this.dragging = true; this.grab(); } });
     addEventListener('mouseup', (e) => { if (e.button === 2) this.aim = false; else this.dragging = false; }); el.addEventListener('contextmenu', (e) => e.preventDefault());
+    addEventListener('touchstart', () => { if (!get().touch) set({ touch: true }); }, { passive: true }); addEventListener('keydown', (e) => { if (get().touch && e.code.startsWith('Key') && (e.target as HTMLElement)?.tagName !== 'INPUT') set({ touch: false }); });
     addEventListener('mousemove', (e) => { if (get().screen === 'game' && (this.locked || this.dragging)) this.look(e.movementX, e.movementY); });
     document.addEventListener('pointerlockchange', () => { const l = document.pointerLockElement === el; if (this.locked && !l && get().screen === 'game' && !get().typing && !get().result && !get().panel && !get().paused) { this.pausedAt = performance.now(); set({ paused: true }); } this.locked = l; });
   }

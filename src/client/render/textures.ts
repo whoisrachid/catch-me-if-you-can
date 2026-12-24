@@ -2,7 +2,10 @@ import * as THREE from 'three';
 
 type Ctx = CanvasRenderingContext2D;
 const canvas = (w: number, h: number, draw: (c: Ctx) => void) => { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d')!); return c; };
-const tex = (c: HTMLCanvasElement) => { const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; };
+/** 0,5 divise la mémoire des images par quatre. */
+let scale = 1; export const setTextureScale = (k: number) => { scale = k; };
+const shrink = (c: HTMLCanvasElement) => (scale === 1 ? c : canvas(c.width * scale, c.height * scale, (x) => x.drawImage(c, 0, 0, c.width * scale, c.height * scale)));
+const tex = (src: HTMLCanvasElement) => { const c = shrink(src); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = scale === 1 ? 4 : 1; return t; };
 const circle = (c: Ctx, x: number, y: number, r: number, f: string) => { c.fillStyle = f; c.beginPath(); c.arc(x, y, r, 0, 7); c.fill(); };
 const ell = (c: Ctx, x: number, y: number, rx: number, ry: number, a: number, f: string) => { c.fillStyle = f; c.beginPath(); c.ellipse(x, y, rx, ry, a, 0, 7); c.fill(); };
 const poly = (c: Ctx, p: number[], f: string) => { c.fillStyle = f; c.beginPath(); for (let i = 0; i < p.length; i += 2) c.lineTo(p[i], p[i + 1]); c.fill(); };
@@ -70,6 +73,7 @@ export function floorTexture(tile: string, a: string, b: string) {
   })); t.wrapS = t.wrapT = THREE.RepeatWrapping; return t;
 }
 
-export function signTexture(text: string, bg = '#1b1b1f', fg = '#ffc928') {
-  return tex(canvas(512, 96, (c) => { c.fillStyle = bg; c.beginPath(); c.roundRect(2, 2, 508, 92, 24); c.fill(); c.fillStyle = fg; c.font = '44px "Lilita One", sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(text, 256, 51, 470); }));
+/** Tous les panneaux de salle dans une seule image. */
+export function signAtlas(names: string[]) {
+  return tex(canvas(512, 96 * names.length, (c) => names.forEach((text, i) => { const y = i * 96; c.fillStyle = '#1b1b1f'; c.beginPath(); c.roundRect(2, y + 2, 508, 92, 24); c.fill(); c.fillStyle = '#ffc928'; c.font = '44px "Lilita One", sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(text, 256, y + 51, 470); })));
 }

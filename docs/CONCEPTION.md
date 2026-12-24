@@ -55,6 +55,14 @@ Danse générale, alloco gratuit au café, photo de groupe, dispute sur l'art mo
 
 **Serveur autoritaire.** Le client envoie ses intentions, jamais sa position. Le serveur envoie 15 instantanés par seconde. Les rôles des Caméléons ne partent jamais chez les Limiers, et les numéros de personnages sont mélangés.
 
+## Petits appareils
+- **Quatre niveaux** : éco, basse, moyenne, haute (`src/client/core/quality.ts`). En automatique, le jeu part d'une estimation, puis suit la fluidité mesurée.
+- **Salles cachées** : seules les salles visibles à travers les portes sont dessinées et animées.
+- **Personnages** : deux niveaux de détail, préparés un par image pour éviter les saccades.
+- **Éco** : 30 images par seconde, image réduite, ombres rondes, textures quatre fois plus légères.
+- **Réseau** : seules les différences circulent (`src/shared/codec.ts`), environ 0,6 Mo par manche à 16 participants.
+- **Équité** : les règles, la distance de vue et le temps de réponse sont les mêmes à tous les niveaux.
+
 ## Ajouter une map
 1. Copier `src/shared/maps/musee.ts` et décrire salles, murs, objets et activités.
 2. L'inscrire dans `src/shared/maps/index.ts`.

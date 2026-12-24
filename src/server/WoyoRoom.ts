@@ -1,6 +1,7 @@
 import { Room, type Client } from '@colyseus/core';
 import { randomInt } from 'node:crypto';
 import { CFG, DT, SNAP_EVERY } from '../shared/config';
+import { CharEncoder, ClientEncoder, unpackInputs } from '../shared/codec';
 import { GUIDE_LOOK } from '../shared/looks';
 import { MAPS } from '../shared/maps';
 import { BOT_NAMES, cleanName, cleanText, type JoinOpts, type Lobby, type LobbyPlayer } from '../shared/protocol';
@@ -17,7 +18,7 @@ export class WoyoRoom extends Room {
   private host = ''; private isPrivate = false; private map = 'musee'; private fill = 8;
   private phase: Lobby['state'] = 'lobby'; private count = 0; private sim: Sim | null = null; private acc = 0; private endIn = 0;
   /** Manches jouées comme policier : chacun son tour, bots compris. */
-  private turns = new Map<string, number>();
+  private turns = new Map<string, number>(); private chars = new CharEncoder(); private enc = new Map<string, ClientEncoder>();
 
   async onCreate(o: Partial<JoinOpts>) {
     this.roomId = code(); this.isPrivate = !!o?.isPrivate; if (this.isPrivate) await this.setPrivate(true);
@@ -27,7 +28,7 @@ export class WoyoRoom extends Room {
     on('look', (_, p, m) => { p.look = okLook(m); this.sync(); });
     on('opts', (c, _, m) => { if (c.sessionId !== this.host || this.phase !== 'lobby') return; if (typeof m?.map === 'string' && MAPS[m.map]) this.map = m.map; if (Number.isInteger(m?.fill)) this.fill = Math.max(0, Math.min(CFG.maxPlayers, m.fill)); this.sync(); });
     on('start', (c) => { if (c.sessionId === this.host) this.tryStart(c); });
-    on('in', (c, _, m) => { if (Array.isArray(m)) this.sim?.input(c.sessionId, m.filter((i) => i && typeof i === 'object')); });
+    on('in', (c, _, m) => { this.sim?.input(c.sessionId, unpackInputs(m)); });
     on('act', (c, _, m) => { if (m && typeof m === 'object') this.sim?.act(c.sessionId, m); });
     on('chat', (c, p, m) => {
       const text = cleanText(m), now = Date.now(); if (!text || now - p.chatAt < 700) return; p.chatAt = now;
@@ -46,7 +47,8 @@ export class WoyoRoom extends Room {
   }
   /** Coupure réseau : un bot tient la place pendant 40 secondes. */
   async onDrop(c: Client) { const p = this.players.get(c.sessionId); if (p) p.online = false; this.sim?.setBot(c.sessionId, true); this.sync(); try { await this.allowReconnection(c, 40); } catch { /* onLeave prend le relais */ } }
-  onReconnect(c: Client) { const p = this.players.get(c.sessionId); if (p) p.online = true; this.sim?.setBot(c.sessionId, false); this.sync(); }
+  onReconnect(c: Client) { this.enc.delete(c.sessionId); // il lui faut un état complet
+    const p = this.players.get(c.sessionId); if (p) p.online = true; this.sim?.setBot(c.sessionId, false); this.sync(); }
   onLeave(c: Client) {
     this.players.delete(c.sessionId); this.turns.delete(c.sessionId); this.sim?.setBot(c.sessionId, true);
     if (this.host === c.sessionId) this.host = [...this.players.values()].find((p) => p.online)?.id ?? [...this.players.keys()][0] ?? ''; this.sync();
@@ -66,7 +68,7 @@ export class WoyoRoom extends Room {
     const seats: Seat[] = [...this.players.values()].map((p) => ({ key: p.id, name: p.name, bot: !p.online, look: p.look, turns: this.turns.get(p.id) ?? 0 }));
     const used = new Set(seats.map((s) => s.name)), names = BOT_NAMES.filter((n) => !used.has(n));
     for (let i = 0; seats.length < this.fill; i++) seats.push({ key: 'bot' + i, name: names[i % names.length], bot: true, look: randomInt(GUIDE_LOOK), turns: this.turns.get('bot' + i) ?? 0 });
-    this.sim = new Sim(MAPS[this.map], seats, randomInt(2 ** 31)); for (const c of this.sim.cops) this.turns.set(c.p!.key, (this.turns.get(c.p!.key) ?? 0) + 1); this.phase = 'game'; this.endIn = 0; this.sync();
+    this.sim = new Sim(MAPS[this.map], seats, randomInt(2 ** 31)); for (const c of this.sim.cops) this.turns.set(c.p!.key, (this.turns.get(c.p!.key) ?? 0) + 1); this.chars = new CharEncoder(); this.enc.clear(); this.phase = 'game'; this.endIn = 0; this.sync();
   }
 
   private update(dt: number) {
@@ -75,7 +77,7 @@ export class WoyoRoom extends Room {
     while (this.acc >= DT) {
       this.acc -= DT; const done = !!s.result; s.tick(DT);
       if (s.result && !done) { for (const c of this.clients) c.send('result', { ...s.result, scores: s.result.scores }); this.endIn = 5; }
-      if (s.tickN % SNAP_EVERY === 0) { const pub = s.publicSnap(); for (const c of this.clients) { c.send('snap', { ...pub, me: s.me(c.sessionId) }); const ev = s.eventsFor(c.sessionId); if (ev.length) c.send('ev', ev); } s.clearOut(); }
+      if (s.tickN % SNAP_EVERY === 0) { const pub = s.publicSnap(); this.chars.encode(pub.e); for (const c of this.clients) { let k = this.enc.get(c.sessionId); if (!k) this.enc.set(c.sessionId, (k = new ClientEncoder())); c.send('s', k.encode(pub.t, this.chars, pub, s.me(c.sessionId))); const ev = s.eventsFor(c.sessionId); if (ev.length) c.send('ev', ev); } s.clearOut(); }
     }
     if (this.endIn > 0 && (this.endIn -= dt) <= 0) { this.sim = null; this.phase = 'lobby'; for (const p of this.players.values()) p.ready = false; void this.unlock(); this.sync(); }
   }

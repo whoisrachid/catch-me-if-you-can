@@ -4,11 +4,13 @@ import { get } from './store';
 class Audio {
   private c: AudioContext | null = null; private mus!: GainNode; private fx!: GainNode; private noise!: AudioBuffer; private next = 0; private step = 0; mode: 'menu' | 'game' | 'off' = 'menu'; private amb: GainNode | null = null; private lx = 0; private lz = 0; private ry = 0;
   unlock() {
-    if (this.c) { void this.c.resume(); return; } const C = window.AudioContext; if (!C) return; const c = (this.c = new C()); const comp = c.createDynamicsCompressor(); comp.connect(c.destination);
+    if (this.c) { void this.c.resume(); return; } const C = window.AudioContext ?? (window as any).webkitAudioContext; if (!C) return; const c = (this.c = new C()); const comp = c.createDynamicsCompressor(); comp.connect(c.destination);
     this.mus = c.createGain(); this.fx = c.createGain(); this.mus.connect(comp); this.fx.connect(comp); this.noise = c.createBuffer(1, c.sampleRate, c.sampleRate); const d = this.noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     // murmure de foule : bruit filtré qui ondule
-    const s = c.createBufferSource(); s.buffer = this.noise; s.loop = true; s.playbackRate.value = 0.6; const f = c.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 420; f.Q.value = 1.1; this.amb = c.createGain(); this.amb.gain.value = 0; const l = c.createOscillator(), lg = c.createGain(); l.frequency.value = 0.7; lg.gain.value = 120; l.connect(lg).connect(f.frequency); s.connect(f).connect(this.amb).connect(this.fx); s.start(); l.start(); this.next = c.currentTime + 0.1; setInterval(() => this.music(), 60);
+    const s = c.createBufferSource(); s.buffer = this.noise; s.loop = true; s.playbackRate.value = 0.6; const f = c.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 420; f.Q.value = 1.1; this.amb = c.createGain(); this.amb.gain.value = 0; const l = c.createOscillator(), lg = c.createGain(); l.frequency.value = 0.7; lg.gain.value = 120; l.connect(lg).connect(f.frequency); s.connect(f).connect(this.amb).connect(this.fx); s.start(); l.start(); this.next = c.currentTime + 0.1; setInterval(() => { if (c.state === 'running') this.music(); }, 60);
   }
+  /** Coupe le son quand le jeu passe en arrière-plan : moins de batterie. */
+  sleep(on: boolean) { if (this.c) void (on ? this.c.suspend() : this.c.resume()); }
   listen(x: number, z: number, yaw: number) { this.lx = x; this.lz = z; this.ry = yaw; }
   private tone(f: number, t: number, d: number, v: number, type: OscillatorType = 'sine', to?: number, out: AudioNode = this.fx) { const c = this.c!, o = c.createOscillator(), g = c.createGain(); o.type = type; o.frequency.setValueAtTime(f, t); if (to) o.frequency.exponentialRampToValueAtTime(to, t + d); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(v, t + 0.008); g.gain.exponentialRampToValueAtTime(0.0001, t + d); o.connect(g).connect(out); o.start(t); o.stop(t + d + 0.02); }
   private hiss(t: number, d: number, v: number, f: number, out: AudioNode = this.fx, type: BiquadFilterType = 'bandpass') { const c = this.c!, s = c.createBufferSource(), b = c.createBiquadFilter(), g = c.createGain(); s.buffer = this.noise; b.type = type; b.frequency.value = f; g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(0.0001, t + d); s.connect(b).connect(g).connect(out); s.start(t, Math.random() * 0.8); s.stop(t + d); }
@@ -25,7 +27,7 @@ class Audio {
   }
   play(s: string, x?: number, z?: number) {
     const c = this.c; if (!c || c.state !== 'running') return; const t = c.currentTime + 0.01; let v = 1, out: AudioNode = this.fx;
-    if (x !== undefined && z !== undefined) { const dx = x - this.lx, dz = z - this.lz, d = Math.hypot(dx, dz); v = 1 / (1 + (d / 6) ** 2); if (v < 0.03) v = 0.03; const p = c.createStereoPanner(); p.pan.value = d < 0.5 ? 0 : Math.max(-0.8, Math.min(0.8, (-dx * Math.cos(this.ry) + dz * Math.sin(this.ry)) / d)); p.connect(this.fx); out = p; }
+    if (x !== undefined && z !== undefined && c.createStereoPanner) { const dx = x - this.lx, dz = z - this.lz, d = Math.hypot(dx, dz); v = 1 / (1 + (d / 6) ** 2); if (v < 0.03) v = 0.03; const p = c.createStereoPanner(); p.pan.value = d < 0.5 ? 0 : Math.max(-0.8, Math.min(0.8, (-dx * Math.cos(this.ry) + dz * Math.sin(this.ry)) / d)); p.connect(this.fx); out = p; }
     const T = (f: number, a: number, d: number, g: number, ty: OscillatorType = 'sine', to?: number) => this.tone(f, t + a, d, g * v, ty, to, out), H = (a: number, d: number, g: number, f: number) => this.hiss(t + a, d, g * v, f, out);
     switch (s) {
       case 'click': T(620, 0, 0.07, 0.16, 'triangle', 880); break; case 'step': H(0, 0.05, 0.07, 500 + Math.random() * 300); break;

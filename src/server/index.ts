@@ -1,5 +1,6 @@
 import { Server, matchMaker } from '@colyseus/core';
 import { WebSocketTransport } from '@colyseus/ws-transport';
+import compression from 'compression';
 import express from 'express';
 import { existsSync } from 'node:fs';
 import { createServer } from 'node:http';
@@ -7,7 +8,7 @@ import path from 'node:path';
 import { WoyoRoom } from './WoyoRoom';
 
 const port = Number(process.env.PORT ?? 2567);
-const app = express(); app.disable('x-powered-by');
+const app = express(); app.disable('x-powered-by'); app.use(compression());
 app.get('/api/health', (_q, r) => { r.json({ ok: true }); });
 /** Salons publics ouverts. Les salons privés n'y figurent jamais. */
 app.get('/api/rooms', async (_q, r) => {

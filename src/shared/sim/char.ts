@@ -21,7 +21,7 @@ export interface Char {
 
 /** Données d'un participant (humain ou bot). Les simples PNJ n'en ont pas. */
 export interface Player {
-  key: string; name: string; bot: boolean; role: Role; queue: Input[]; seq: number;
+  key: string; name: string; bot: boolean; role: Role; queue: Input[]; seq: number; lastIn: number;
   susp: number; idle: number; walk: number; prisoner: boolean; hasKey: boolean; graceUntil: number;
   cool: number; stunUntil: number; camp: number; campTold: boolean; outfitAt: number;
   job: { kind: 'pick' | 'fuse' | 'alarm' | 'rack'; t: number; need: number; label: string } | null;

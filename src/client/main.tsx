@@ -1,3 +1,4 @@
+import './core/polyfills';
 import '@fontsource/lilita-one';
 import '@fontsource-variable/nunito';
 import './style.css';

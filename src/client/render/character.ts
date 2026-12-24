@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { ARCHETYPES } from '../../shared/looks';
 import type { Anim } from '../../shared/types';
+import { cheap } from './lod';
 import { FAB, fabricAtlas } from './textures';
 
 /* ————— Squelette ————— */
@@ -39,8 +40,10 @@ const WARDROBE: Record<string, (i: number) => Look> = {
 /* ————— Construction de la géométrie ————— */
 type W = [number, number][];
 class Rig {
+  constructor(private k = 1) {}
   parts: THREE.BufferGeometry[] = [];
   put(g: THREE.BufferGeometry, color: string, weight: string | ((x: number, y: number, z: number) => W), fab = 0, m?: THREE.Matrix4) {
+    if (this.k < 1) g = cheap(g, this.k);
     if (!g.index) { const n = g.attributes.position.count; g.setIndex([...Array(n).keys()]); }
     if (m) g.applyMatrix4(m); const p = g.attributes.position, n = p.count, c = new THREE.Color(color), C = new Float32Array(n * 3), U = new Float32Array(n * 2), I = new Uint16Array(n * 4), Wt = new Float32Array(n * 4), uv = g.attributes.uv;
     const tx = fab % 4, ty = fab >> 2;
@@ -62,11 +65,17 @@ const HR: [number, number, number] = [0.232, 0.245, 0.222]; // rayons du crâne
 /** Plaque une forme plate sur le visage. */
 const onFace = (g: THREE.BufferGeometry, y0: number, off: number) => { const p = g.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i) + y0; const q = 1 - (x / HR[0]) ** 2 - ((y - 0.235) / HR[1]) ** 2; p.setXYZ(i, x, HY + y, HR[2] * Math.sqrt(Math.max(0, q)) + off); } g.computeVertexNormals(); return g; };
 
-const cache = new Map<number, THREE.BufferGeometry>();
+const cache = new Map<string, THREE.BufferGeometry>();
+/** Détail des personnages : proches, puis au-delà de quelques mètres. */
+let NEAR = 1, FAR = 0.5, simple = false;
+export function setCharacterDetail(low: boolean, flat: boolean) { NEAR = low ? 0.55 : 1; FAR = low ? 0.3 : 0.5; if (flat !== simple) { simple = flat; shared = null; for (const k of Object.keys(props)) delete props[k]; } }
+/** Maillages à préparer, un par image au plus : aucune saccade quand un personnage s'approche. */
+const queue: [number, number][] = [];
+export function buildNext() { const q = queue.shift(); if (q) build(...q); }
 export function lookData(look: number) { const a = ARCHETYPES[look >> 2] ?? ARCHETYPES[0]; return WARDROBE[a.key](look & 3); }
-function build(look: number): THREE.BufferGeometry {
-  const hit = cache.get(look); if (hit) return hit;
-  const L = lookData(look), r = new Rig(), w = L.w ?? 1, belly = L.belly ?? 1, hc = L.hairC ?? '#17110d', ex = L.ex ?? '#ffd166', has = (s: string) => L.extras.includes(s);
+function build(look: number, detail: number): THREE.BufferGeometry {
+  const key = look + ':' + detail, hit = cache.get(key); if (hit) return hit;
+  const L = lookData(look), r = new Rig(detail), w = L.w ?? 1, belly = L.belly ?? 1, hc = L.hairC ?? '#17110d', ex = L.ex ?? '#ffd166', has = (s: string) => L.extras.includes(s);
   const top = L.top, tf = L.topF ?? 0, bf = L.botF ?? 0, sleeve = L.sleeve ?? 'short';
   // torse
   const torso = (_x: number, y: number): W => { const a = THREE.MathUtils.smoothstep(y, 0.64, 0.78), b = THREE.MathUtils.smoothstep(y, 0.82, 0.98); return [[B.hips, 1 - a], [B.spine, a * (1 - b)], [B.chest, a * b]]; };
@@ -140,12 +149,12 @@ function build(look: number): THREE.BufferGeometry {
   if (has('basket')) { r.geo(new THREE.CylinderGeometry(0.13, 0.095, 0.12, 18), '#c98b3c', 'foreL', 0.31 * w, 0.72, 0.06); for (let i = 0; i < 6; i++) r.ball(0.045, ['#e63946', '#ffb703', '#2a9d4f'][i % 3], 'foreL', 0.31 * w + Math.cos(i) * 0.06, 0.79, 0.06 + Math.sin(i) * 0.06, [1, 1, 1], [0, 0, 0], 8); }
   if (has('camera')) { r.geo(new THREE.BoxGeometry(0.14, 0.09, 0.06), '#22242c', 'chest', 0, 0.88, 0.185 * belly * 0.9); r.geo(new THREE.CylinderGeometry(0.034, 0.034, 0.05, 14), '#6d7486', 'chest', 0, 0.88, 0.225 * belly * 0.9, [Math.PI / 2, 0, 0]); r.geo(new THREE.TorusGeometry(0.125, 0.009, 6, 24), '#e63946', 'chest', 0, 0.99, 0.055, [1.05, 0, 0], [0.9, 1.15, 1]); }
   if (has('flag')) { r.geo(new THREE.CylinderGeometry(0.01, 0.01, 0.55, 8), '#8a5a33', 'handR', -0.21, 0.62, 0.14, [1.35, 0, 0]); r.geo(new THREE.ConeGeometry(0.1, 0.2, 3), '#ffd23f', 'handR', -0.21, 0.7, 0.42, [1.35, 0, 1.57], [1, 1, 0.2]); }
-  const g = mergeGeometries(r.parts)!; cache.set(look, g); return g;
+  const g = mergeGeometries(r.parts)!; cache.set(key, g); return g;
 }
 
 /* ————— Matériau commun à tous les personnages ————— */
-let shared: THREE.MeshStandardMaterial | null = null;
-const material = () => (shared ??= (() => { const m = new THREE.MeshStandardMaterial({ map: fabricAtlas(), vertexColors: true, roughness: 0.72 }); m.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', 'float rim = pow(1.0 - saturate(dot(normalize(normal), normalize(vViewPosition))), 3.0); outgoingLight += rim * vec3(0.32, 0.26, 0.2) * diffuseColor.rgb * 1.6;\n#include <opaque_fragment>'); }; return m; })());
+let shared: THREE.Material | null = null;
+const material = () => (shared ??= (() => { if (simple) return new THREE.MeshLambertMaterial({ map: fabricAtlas(), vertexColors: true }); const m = new THREE.MeshStandardMaterial({ map: fabricAtlas(), vertexColors: true, roughness: 0.72 }); m.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', 'float rim = pow(1.0 - saturate(dot(normalize(normal), normalize(vViewPosition))), 3.0); outgoingLight += rim * vec3(0.32, 0.26, 0.2) * diffuseColor.rgb * 1.6;\n#include <opaque_fragment>'); }; return m; })());
 
 /* ————— Accessoires tenus en main ————— */
 const props: Record<string, THREE.Mesh> = {};
@@ -205,11 +214,14 @@ function poseFor(a: Anim, t: number, stride: number, slow: boolean): Pose {
 /** Un personnage affiché : un seul maillage animé, donc un seul appel de dessin. */
 export class CharacterView {
   group = new THREE.Group(); private bones: THREE.Bone[] = []; private mesh!: THREE.SkinnedMesh; look = -1; anim: Anim = 'idle';
-  private t = Math.random() * 50; private stride = Math.random() * 6; private y = 0; private face = { mouth: 0.25, brow: 0, browTilt: 0, lid: 0 }; private blink = 2; private held: THREE.Mesh | null = null; private heldKind = '';
-  constructor(look: number) { BONES.forEach(([, p, x, y, z]) => { const b = new THREE.Bone(); b.position.set(x, y, z); this.bones.push(b); if (p) this.bones[B[p]].add(b); }); this.group.add(this.bones[0]); this.setLook(look); }
+  private t = Math.random() * 50; private stride = Math.random() * 6; private y = 0; private face = { mouth: 0.25, brow: 0, browTilt: 0, lid: 0 }; private blink = 2; private held: THREE.Mesh | null = null; private heldKind = ''; private far = false;
+  constructor(look: number, near = false) { this.far = !near; BONES.forEach(([, p, x, y, z]) => { const b = new THREE.Bone(); b.position.set(x, y, z); this.bones.push(b); if (p) this.bones[B[p]].add(b); }); this.group.add(this.bones[0]); this.setLook(look); }
   setLook(look: number) {
-    if (look === this.look) return; this.look = look; if (this.mesh) { this.group.remove(this.mesh); this.mesh.skeleton.dispose(); }
-    const D = lookData(look); this.mesh = new THREE.SkinnedMesh(build(look), material()); this.mesh.castShadow = true; this.mesh.receiveShadow = true; this.mesh.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0.9, 0), 1.5);
+    if (look === this.look) return; this.look = look; this.rebuild(); }
+  /** Refait le maillage (changement de tenue ou de qualité). */
+  rebuild() {
+    const look = this.look; if (this.mesh) { this.group.remove(this.mesh); this.mesh.skeleton.dispose(); }
+    const D = lookData(look); this.mesh = new THREE.SkinnedMesh(build(look, this.far ? FAR : NEAR), material()); this.mesh.castShadow = true; this.mesh.receiveShadow = true; this.mesh.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0.9, 0), 1.5);
     const inv = ABS.map((a) => new THREE.Matrix4().makeTranslation(-a.x, -a.y, -a.z)); this.mesh.bind(new THREE.Skeleton(this.bones, inv), new THREE.Matrix4()); this.group.add(this.mesh); this.group.scale.setScalar(D.h ?? 1);
   }
   /** `speed` en m/s sert à caler le pas sur la distance parcourue : les pieds ne glissent pas. */
@@ -225,6 +237,8 @@ export class CharacterView {
     const m = this.bones[B.mouth]; m.scale.set(0.8 + Math.min(1, f.mouth) * 0.3, 0.22 + f.mouth * 0.95, 1); m.position.y = 0.125;
     if ((p.prop ?? '') !== this.heldKind) { this.heldKind = p.prop ?? ''; this.held?.removeFromParent(); this.held = null; if (p.prop) { this.held = prop(p.prop); const at: Record<string, [string, E3, E3]> = { book: ['chest', [0, -0.06, 0.36], [0.55, 0, 0]], phone: ['handR', [-0.0, -0.06, 0.05], [0.2, 0, 0]], camera: ['head', [0, 0.23, 0.33], [0, 0, 0]], food: ['handR', [0, -0.08, 0.05], [1.9, 0, 0]] }; const [b, o, r] = at[p.prop]; this.held.position.set(...o); this.held.rotation.set(...r); this.bones[B[b]].add(this.held); } }
   }
+  /** Au loin, une version plus légère du même personnage. */
+  distance(d: number) { const f = this.far ? d > 6.5 : d > 7.5; if (f === this.far) return; const k = f ? FAR : NEAR; if (!cache.has(this.look + ':' + k)) { if (!queue.some((q) => q[0] === this.look && q[1] === k)) queue.push([this.look, k]); return; } this.far = f; this.mesh.geometry = build(this.look, k); }
   /** Les silhouettes lointaines ne projettent pas d'ombre. */
   shadow(on: boolean) { this.mesh.castShadow = on; }
   dispose() { this.mesh.skeleton.dispose(); this.group.removeFromParent(); }

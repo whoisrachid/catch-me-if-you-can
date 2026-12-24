@@ -59,7 +59,7 @@ export class Sim {
       };
       if (cop) { const p = this.map.copSpawn, k = [...cops].indexOf(l.seat!); c.b.x = p.x + (k % 4) * 1.1 - 1.6; c.b.z = p.z + Math.floor(k / 4) * 1.1; c.b.yaw = p.yaw ?? 0; }
       if (l.seat) {
-        c.p = { key: l.seat.key, name: l.seat.name, bot: l.seat.bot, role: cop ? 'police' : 'faux', queue: [], seq: 0, susp: 0, idle: 0, walk: 0, prisoner: false, hasKey: false, graceUntil: 0, cool: 0, stunUntil: 0, camp: 0, campTold: false, outfitAt: 0, job: null, caught: false, arrests: 0, errors: 0, rescues: 0, points: 0, acts: 0, lastChat: -9 };
+        c.p = { key: l.seat.key, name: l.seat.name, bot: l.seat.bot, role: cop ? 'police' : 'faux', queue: [], seq: 0, lastIn: 0, susp: 0, idle: 0, walk: 0, prisoner: false, hasKey: false, graceUntil: 0, cool: 0, stunUntil: 0, camp: 0, campTold: false, outfitAt: 0, job: null, caught: false, arrests: 0, errors: 0, rescues: 0, points: 0, acts: 0, lastChat: -9 };
         this.byKey.set(l.seat.key, c);
       }
       if (!l.seat || l.seat.bot) c.brain = newBrain(cop ? CFG.mixTime : r.range(0, 5), r.range(1.6, 2.05), r.int(this.map.rooms.length));
@@ -266,7 +266,7 @@ export class Sim {
       if (p && !p.bot) {
         const n = p.queue.length > 5 ? 2 : 1;
         for (let k = 0; k < n; k++) {
-          const i = p.queue.shift(); if (!i) break; p.seq = i.seq; const go = Math.hypot(i.mx, i.mz) > 0.05;
+          const i = p.queue.shift(); if (!i) { if (!fz && (c.b.y > 0 || c.b.vy) && c.spot < 0 && this.now - p.lastIn > 0.3) stepBody(c.b, 0, 0, false, false, false, dt, boxes); break; } p.seq = i.seq; p.lastIn = this.now; const go = Math.hypot(i.mx, i.mz) > 0.05;
           if (fz) continue; if (go || i.jump) { p.job = null; if (c.spot >= 0) { if (this.now - c.spotAt > 0.35) this.leave(c); continue; } c.emote = null; } if (c.spot >= 0 || p.job) continue;
           stepBody(c.b, i.mx, i.mz, i.run, i.jump, p.role === 'police', 1 / 30, boxes); c.moving = go; c.running = go && i.run;
         }

@@ -3,6 +3,7 @@ import { BOT_NAMES } from '../../shared/protocol';
 import { DT, SNAP_EVERY } from '../../shared/config';
 import { GUIDE_LOOK } from '../../shared/looks';
 import { MAPS } from '../../shared/maps';
+import { Decoder, packInputs, type Wire } from '../../shared/codec';
 import { Sim, type Seat } from '../../shared/sim/sim';
 import type { Action, GameEvent, Input, Result, Role, Snap } from '../../shared/types';
 
@@ -40,11 +41,11 @@ export class OnlineSession implements Session {
     if (__SOLO__) throw new Error('version sans serveur');
     const { Client } = await import('@colyseus/sdk'); const c = new Client(base()), o = { name: opt.name, look: opt.look, isPrivate: opt.isPrivate };
     const r = how === 'quick' ? await c.joinOrCreate('woyo', o) : how === 'create' ? await c.create('woyo', o) : await c.joinById(opt.code!, o);
-    r.onMessage('lobby', (l: Lobby) => h.lobby(l, r.sessionId)); r.onMessage('snap', (s: Snap) => h.snap(s)); r.onMessage('ev', (e: GameEvent[]) => h.events(e)); r.onMessage('result', (x: Result) => h.result(x)); r.onMessage('chat', (m: ChatMsg) => h.chat(m)); r.onMessage('note', (t: string) => h.note(t));
+    r.onMessage('lobby', (l: Lobby) => h.lobby(l, r.sessionId)); const dec = new Decoder(); r.onMessage('s', (w: Wire) => h.snap(dec.decode(w))); r.onMessage('ev', (e: GameEvent[]) => h.events(e)); r.onMessage('result', (x: Result) => h.result(x)); r.onMessage('chat', (m: ChatMsg) => h.chat(m)); r.onMessage('note', (t: string) => h.note(t));
     r.onDrop(() => h.status('lost')); r.onReconnect(() => h.status('back')); r.onLeave(() => h.status('closed'));
     return new OnlineSession(r);
   }
-  input(l: Input[]) { this.room.send('in', l); }
+  input(l: Input[]) { this.room.send('in', packInputs(l)); }
   act(a: Action) { this.room.send('act', a); }
   send(t: string, d?: unknown) { this.room.send(t, d); }
   tick() {}
