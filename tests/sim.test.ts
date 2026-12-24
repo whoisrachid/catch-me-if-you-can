@@ -14,11 +14,15 @@ const seats = (n: number): Seat[] => Array.from({ length: n }, (_, i) => ({ key:
 const play = (n: number, seed: number) => { const s = new Sim(map, seats(n), seed); while (!s.result && s.now < 400) { s.tick(DT); s.clearOut(); } return s; };
 
 // 2. Des parties complètes se terminent toujours, et les deux équipes peuvent gagner.
-for (const n of [4, 8, 12, 16]) {
-  let pol = 0, arr = 0, esc = 0, err = 0, dur = 0; const G = 24, t0 = performance.now(); let ticks = 0;
+for (const n of [2, 3, 4, 5, 6, 8, 10, 12, 16]) {
+  let pol = 0, arr = 0, esc = 0, err = 0, dur = 0; const G = 60, t0 = performance.now(); let ticks = 0;
   for (let g = 0; g < G; g++) { const s = play(n, g * 77 + n); assert(s.result, 'partie sans fin'); if (s.result.winner === 'police') pol++; arr += s.result.arrests; esc += s.escapes; err += s.errors; dur += s.now; ticks += s.tickN; }
+  assert(pol / G >= 0.3 && pol / G <= 0.7, `déséquilibre à ${n} joueurs : police ${pol}/${G}`);
   console.log(`✓ ${n} joueurs : police gagne ${pol}/${G}, arrestations ${(arr / G).toFixed(1)}, évadés ${(esc / G).toFixed(1)}, bavures ${(err / G).toFixed(1)}, durée ${(dur / G).toFixed(0)} s, ${((performance.now() - t0) / ticks).toFixed(3)} ms par pas`);
 }
+
+// Chacun son tour dans la police.
+{ const t = new Map<string, number>(); for (let g = 0; g < 8; g++) { const s = new Sim(map, seats(8).map((x) => ({ ...x, turns: t.get(x.key) ?? 0 })), g); for (const c of s.cops) t.set(c.p!.key, (t.get(c.p!.key) ?? 0) + 1); } assert.deepEqual([...t.values()], Array(8).fill(2)); console.log('✓ en 8 manches à 8, chacun est policier exactement 2 fois'); }
 
 // 3. Joueurs humains : arrestation, prison, impossibilité de se libérer seul, évasion par un complice.
 {

@@ -6,16 +6,21 @@ Dans un musée plein de visiteurs, des joueurs se font passer pour des gens ordi
 ## Déroulement d'une manche
 1. **Mise en place (14 s)** : les faux PNJ se mêlent à la foule, les policiers attendent au poste.
 2. **Partie (5 min)** : observation, contrôles, arrestations, évasions, événements.
-3. **Dernière ligne droite (100 s)** : la prison est scellée, plus d'évasion possible.
+3. **Dernière ligne droite (100 s)** : la prison est scellée, plus d'évasion possible. Tout le monde est prévenu 30 s avant.
 4. **Résultats**, puis retour au salon.
 
 ## Qui gagne ?
 | Équipe | Victoire |
 |---|---|
-| Policiers | Tous les faux PNJ sont en cellule, ou il en reste moins que l'objectif une fois la prison scellée |
-| Faux PNJ | L'objectif de joueurs libres est atteint à la fin, ou la police commet trop de bavures |
+| Policiers | Tous les faux PNJ sont en cellule, ou moins de la moitié sont libres une fois la prison scellée |
+| Faux PNJ | Au moins la moitié sont libres à la fin (arrondi au-dessus), ou la police commet trop de bavures |
 
-L'objectif est de 1 joueur libre jusqu'à 5 faux PNJ, 2 à partir de 6, 3 à partir de 9. À vérifier avec de vrais joueurs.
+## Équité
+- **Une seule règle de victoire**, la moitié, quelle que soit la taille du salon.
+- **Chacun son tour** : ceux qui ont le moins joué policier passent en premier.
+- **Témoignages adaptés** : plus chaque policier a d'arrestations à faire, plus ils sont fréquents (`clueGap`).
+- **Points d'activité plafonnés** : 6 s minimum, 12 activités par manche.
+- **Contrôle automatique** : `npm test` échoue si une équipe de bots sort de la fourchette de 30 à 70 % de victoires. L'équilibre entre humains reste à observer.
 
 ## Faux PNJ
 - **E** : faire une activité (regarder une toile, lire, manger, causer, prendre une photo).

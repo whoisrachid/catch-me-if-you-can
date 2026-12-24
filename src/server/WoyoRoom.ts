@@ -16,6 +16,8 @@ export class WoyoRoom extends Room {
   private players = new Map<string, LobbyPlayer & { chatAt: number }>();
   private host = ''; private isPrivate = false; private map = 'musee'; private fill = 8;
   private phase: Lobby['state'] = 'lobby'; private count = 0; private sim: Sim | null = null; private acc = 0; private endIn = 0;
+  /** Manches jouées comme policier : chacun son tour, bots compris. */
+  private turns = new Map<string, number>();
 
   async onCreate(o: Partial<JoinOpts>) {
     this.roomId = code(); this.isPrivate = !!o?.isPrivate; if (this.isPrivate) await this.setPrivate(true);
@@ -39,13 +41,14 @@ export class WoyoRoom extends Room {
 
   onJoin(c: Client, o: Partial<JoinOpts>) {
     this.players.set(c.sessionId, { id: c.sessionId, name: cleanName(o?.name), look: okLook(o?.look), ready: false, online: true, chatAt: 0 });
+    this.turns.set(c.sessionId, Math.min(...this.turns.values(), 99) % 99); // un nouveau venu ne passe pas devant les autres
     if (!this.host) this.host = c.sessionId; this.sync();
   }
   /** Coupure réseau : un bot tient la place pendant 40 secondes. */
   async onDrop(c: Client) { const p = this.players.get(c.sessionId); if (p) p.online = false; this.sim?.setBot(c.sessionId, true); this.sync(); try { await this.allowReconnection(c, 40); } catch { /* onLeave prend le relais */ } }
   onReconnect(c: Client) { const p = this.players.get(c.sessionId); if (p) p.online = true; this.sim?.setBot(c.sessionId, false); this.sync(); }
   onLeave(c: Client) {
-    this.players.delete(c.sessionId); this.sim?.setBot(c.sessionId, true);
+    this.players.delete(c.sessionId); this.turns.delete(c.sessionId); this.sim?.setBot(c.sessionId, true);
     if (this.host === c.sessionId) this.host = [...this.players.values()].find((p) => p.online)?.id ?? [...this.players.keys()][0] ?? ''; this.sync();
   }
 
@@ -60,10 +63,10 @@ export class WoyoRoom extends Room {
     this.phase = 'count'; this.count = 3; void this.lock(); this.sync();
   }
   private begin() {
-    const seats: Seat[] = [...this.players.values()].map((p) => ({ key: p.id, name: p.name, bot: !p.online, look: p.look }));
+    const seats: Seat[] = [...this.players.values()].map((p) => ({ key: p.id, name: p.name, bot: !p.online, look: p.look, turns: this.turns.get(p.id) ?? 0 }));
     const used = new Set(seats.map((s) => s.name)), names = BOT_NAMES.filter((n) => !used.has(n));
-    for (let i = 0; seats.length < this.fill; i++) seats.push({ key: 'bot' + i, name: names[i % names.length], bot: true, look: randomInt(GUIDE_LOOK) });
-    this.sim = new Sim(MAPS[this.map], seats, randomInt(2 ** 31)); this.phase = 'game'; this.endIn = 0; this.sync();
+    for (let i = 0; seats.length < this.fill; i++) seats.push({ key: 'bot' + i, name: names[i % names.length], bot: true, look: randomInt(GUIDE_LOOK), turns: this.turns.get('bot' + i) ?? 0 });
+    this.sim = new Sim(MAPS[this.map], seats, randomInt(2 ** 31)); for (const c of this.sim.cops) this.turns.set(c.p!.key, (this.turns.get(c.p!.key) ?? 0) + 1); this.phase = 'game'; this.endIn = 0; this.sync();
   }
 
   private update(dt: number) {

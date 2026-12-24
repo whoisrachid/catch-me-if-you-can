@@ -25,7 +25,7 @@ export interface Player {
   susp: number; idle: number; walk: number; prisoner: boolean; hasKey: boolean; graceUntil: number;
   cool: number; stunUntil: number; camp: number; campTold: boolean; outfitAt: number;
   job: { kind: 'pick' | 'fuse' | 'alarm' | 'rack'; t: number; need: number; label: string } | null;
-  caught: boolean; arrests: number; errors: number; rescues: number; points: number; lastChat: number;
+  caught: boolean; arrests: number; errors: number; rescues: number; points: number; acts: number; lastChat: number;
 }
 
 export interface Check { cop: number; target: number; until: number; q: string; opts: string[]; right: number; answer: number; revealAt: number }

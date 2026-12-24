@@ -1,4 +1,4 @@
-import { CFG, copsFor, maxErrors, quotaFor } from '../config';
+import { CFG, clueGap, copsFor, maxErrors, quotaFor } from '../config';
 import { rayHit, stepBody, type Box } from '../collision';
 import { ARCHETYPES, COP_LOOK, GUIDE_LOOK, PLAYABLE, VARIANTS } from '../looks';
 import type { GameMap, Spot } from '../maps/types';
@@ -9,7 +9,7 @@ import { newBrain, type Char, type Check, type Player } from './char';
 import { thinkBotCop, thinkBotFaux, thinkNpc } from './ai';
 import { Events } from './events';
 
-export interface Seat { key: string; name: string; bot: boolean; look: number; role?: Role }
+export interface Seat { key: string; name: string; bot: boolean; look: number; role?: Role; /** manches déjà jouées comme policier : les autres passent d'abord */ turns?: number }
 type Outbox = { to: string | null; role?: Role; ev: GameEvent }[];
 const navCache = new Map<string, Nav>();
 
@@ -21,7 +21,7 @@ export class Sim {
   now = 0; tickN = 0; phase: Phase = 'mix'; endAt: number; result: Result | null = null;
   rng: Rng; nav: Nav; chars: Char[] = []; byId = new Map<number, Char>(); byKey = new Map<string, Char>();
   occ: number[]; claim: number[]; checks: Check[] = []; out: Outbox = [];
-  cellUntil = 0; cellReady = 0; sealed = false; darkUntil = 0; darkReady = 0; alarmUntil = 0; alarmReady = 0; keyAt: number; keyBack = 0; danceUntil = 0;
+  cellUntil = 0; cellReady = 0; sealed = false; warned = false; darkUntil = 0; darkReady = 0; alarmUntil = 0; alarmReady = 0; keyAt: number; keyBack = 0; danceUntil = 0;
   clues: string[] = []; nextClue = CFG.mixTime + 22; errors = 0; escapes = 0; events: Events; tour = { i: 0, until: 0, guide: -1 };
   private open: Box[]; private shut: Box[];
 
@@ -37,7 +37,7 @@ export class Sim {
 
   private spawn(seats: Seat[]) {
     const r = this.rng, nCop = seats.length ? copsFor(seats.length) : 0;
-    const order = r.shuffle([...seats]); const cops = new Set(order.filter((s) => s.role === 'police'));
+    const order = r.shuffle([...seats]).sort((a, b) => (a.turns ?? 0) - (b.turns ?? 0)); const cops = new Set(order.filter((s) => s.role === 'police'));
     for (const s of order) if (cops.size < nCop && s.role !== 'faux') cops.add(s);
     for (const s of order) if (!cops.size) cops.add(s);
     const list: { look: number; seat?: Seat }[] = [];
@@ -59,7 +59,7 @@ export class Sim {
       };
       if (cop) { const p = this.map.copSpawn, k = [...cops].indexOf(l.seat!); c.b.x = p.x + (k % 4) * 1.1 - 1.6; c.b.z = p.z + Math.floor(k / 4) * 1.1; c.b.yaw = p.yaw ?? 0; }
       if (l.seat) {
-        c.p = { key: l.seat.key, name: l.seat.name, bot: l.seat.bot, role: cop ? 'police' : 'faux', queue: [], seq: 0, susp: 0, idle: 0, walk: 0, prisoner: false, hasKey: false, graceUntil: 0, cool: 0, stunUntil: 0, camp: 0, campTold: false, outfitAt: 0, job: null, caught: false, arrests: 0, errors: 0, rescues: 0, points: 0, lastChat: -9 };
+        c.p = { key: l.seat.key, name: l.seat.name, bot: l.seat.bot, role: cop ? 'police' : 'faux', queue: [], seq: 0, susp: 0, idle: 0, walk: 0, prisoner: false, hasKey: false, graceUntil: 0, cool: 0, stunUntil: 0, camp: 0, campTold: false, outfitAt: 0, job: null, caught: false, arrests: 0, errors: 0, rescues: 0, points: 0, acts: 0, lastChat: -9 };
         this.byKey.set(l.seat.key, c);
       }
       if (!l.seat || l.seat.bot) c.brain = newBrain(cop ? CFG.mixTime : r.range(0, 5), r.range(1.6, 2.05), r.int(this.map.rooms.length));
@@ -92,7 +92,7 @@ export class Sim {
   }
   leave(c: Char) {
     if (c.spot < 0) return; const s = this.map.spots[c.spot];
-    if (this.now - c.spotAt > 2) { c.lastDone = s.done; c.lastSpot = s.id; if (c.p?.role === 'faux') c.p.points += 5; }
+    if (this.now - c.spotAt > 2) { c.lastDone = s.done; c.lastSpot = s.id; if (c.p?.role === 'faux' && this.now - c.spotAt > CFG.activityMin && c.p.acts < CFG.activityMax) { c.p.acts++; c.p.points += 5; } }
     if (s.seat) { c.b.x = s.x; c.b.z = s.z; } c.b.y = 0; this.occ[s.id] = -1; c.spot = -1;
   }
 
@@ -301,7 +301,7 @@ export class Sim {
   /** Un témoin aide la police : une salle ou une allure, jamais un nom. Chaque look a des sosies dans la foule. */
   private updateClues() {
     if (this.now < this.nextClue) return; const free = this.faux.filter((c) => !c.p!.prisoner);
-    this.nextClue = this.now + (this.sealed ? CFG.clueEveryLast : CFG.clueEvery) * Math.max(0.4, Math.min(1, 4 / Math.max(1, free.length)));  if (!free.length) return; const c = this.rng.pick(free), byRoom = this.rng.chance(0.5);
+    this.nextClue = this.now + (this.sealed ? CFG.clueEveryLast : CFG.clueEvery) * clueGap(this.faux.length, this.cops.length);  if (!free.length) return; const c = this.rng.pick(free), byRoom = this.rng.chance(0.5);
     const text = byRoom ? `Un faux PNJ était ${this.map.rooms[c.room].at}` : `Un faux PNJ a l’allure : ${ARCHETYPES[c.look >> 2].name.toLowerCase()}`;
     this.clues = [text, ...this.clues].slice(0, 3); this.emit({ t: 'toast', text: `Témoignage. ${text}.`, tone: 'info' }, null, 'police');
     for (const k of this.cops) if (k.brain) for (const o of this.chars) if (!o.p?.prisoner && o.p?.role !== 'police' && (byRoom ? o.room === c.room : o.look >> 2 === c.look >> 2)) k.brain.sus.set(o.id, (k.brain.sus.get(o.id) ?? 0) + 20);
@@ -309,11 +309,12 @@ export class Sim {
 
   private round() {
     if (this.phase === 'mix') { if (this.now >= this.endAt) { this.phase = 'play'; this.endAt = this.now + CFG.roundTime; this.emit({ t: 'news', text: 'Les policiers entrent dans le musée !' }); this.sfx('start', 24, 17); } return; }
+    if (!this.warned && this.endAt - this.now < CFG.lastCall + CFG.sealWarning) { this.warned = true; this.emit({ t: 'news', text: `Dans ${CFG.sealWarning} s, la prison sera scellée : dernière chance de s’évader !` }); this.sfx('ding', 40, 4); }
     if (!this.sealed && this.endAt - this.now < CFG.lastCall) { this.sealed = true; this.emit({ t: 'news', text: 'Dernière ligne droite : la prison est scellée, plus d’évasion !' }); this.sfx('start', 40, 4); }
     this.updateClues(); const f = this.faux, freeN = f.filter((c) => !c.p!.prisoner).length, n = this.cops.length;
     const quota = quotaFor(f.length);
     if (!freeN && this.now > this.cellUntil) this.finish('police', 'Tous les faux PNJ sont en cellule.');
-    else if (this.sealed && freeN < quota && this.now > this.cellUntil) this.finish('police', `Il fallait ${quota} faux PNJ en liberté, il en reste ${freeN}.`);
+    else if (this.sealed && freeN < quota && this.now > this.cellUntil) this.finish('police', `Moins de la moitié des faux PNJ sont libres (${freeN} sur ${f.length}).`);
     else if (this.errors >= maxErrors(n)) this.finish('faux', 'Trop de bavures : la police est renvoyée du musée.');
     else if (this.now >= this.endAt) this.finish('faux', freeN > 1 ? `${freeN} faux PNJ courent toujours.` : 'Un faux PNJ court toujours.');
   }
