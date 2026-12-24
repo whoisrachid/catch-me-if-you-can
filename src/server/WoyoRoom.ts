@@ -26,7 +26,7 @@ export class WoyoRoom extends Room {
     const on = (t: string, f: (c: Client, p: LobbyPlayer & { chatAt: number }, m: any) => void) => this.onMessage(t, (c: Client, m: any) => { const p = this.players.get(c.sessionId); if (p) f(c, p, m); });
     on('ready', (_, p, m) => { if (this.phase === 'lobby') { p.ready = !!m; this.sync(); } });
     on('look', (_, p, m) => { p.look = okLook(m); this.sync(); });
-    on('opts', (c, _, m) => { if (c.sessionId !== this.host || this.phase !== 'lobby') return; if (typeof m?.map === 'string' && MAPS[m.map]) this.map = m.map; if (Number.isInteger(m?.fill)) this.fill = Math.max(0, Math.min(CFG.maxPlayers, m.fill)); this.sync(); });
+    on('opts', (c, _, m) => { if (c.sessionId !== this.host || this.phase !== 'lobby') return; if (typeof m?.map === 'string' && MAPS[m.map]) { this.map = m.map; void this.setMetadata({ map: MAPS[m.map].name }); } if (Number.isInteger(m?.fill)) this.fill = Math.max(0, Math.min(CFG.maxPlayers, m.fill)); this.sync(); });
     on('start', (c) => { if (c.sessionId === this.host) this.tryStart(c); });
     on('in', (c, _, m) => { this.sim?.input(c.sessionId, unpackInputs(m)); });
     on('act', (c, _, m) => { if (m && typeof m === 'object') this.sim?.act(c.sessionId, m); });

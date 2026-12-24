@@ -1,6 +1,6 @@
 # Catch Me if you can
 
-Jeu multijoueur 3D dans le navigateur. Prototype : une map (le musée), jusqu'à 16 joueurs, bots inclus.
+Jeu multijoueur 3D dans le navigateur. Quatre maps, jusqu'à 16 joueurs, bots inclus.
 
 ## Lancer
 ```
@@ -19,6 +19,8 @@ Le fichier `render.yaml` décrit le déploiement sur Render.
 ```
 npm test           # règles, parties complètes, puis 16 clients réseau
 ```
+
+`npm run test:ui` vérifie qu'aucun bloc de l'interface ne se chevauche.
 
 ## Autres commandes
 `npm run build:solo` produit la version d'essai sans serveur dans `dist/solo`.

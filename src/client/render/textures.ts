@@ -38,7 +38,7 @@ export function fabricAtlas() {
 
 /** Les toiles du musée, toutes originales. */
 export const ART_COLS = 5, ART_ROWS = 4;
-export function artAtlas() {
+export function artAtlas(set: string) {
   const W = 400, H = 320;
   const bg = (c: Ctx, a: string, b: string) => { const g = c.createLinearGradient(0, 0, 0, H); g.addColorStop(0, a); g.addColorStop(1, b); c.fillStyle = g; c.fillRect(0, 0, W, H); };
   const face = (c: Ctx, skin: string, hat: (c: Ctx) => void, cloth: string, extra?: (c: Ctx) => void) => { ell(c, 200, 330, 130, 90, 0, cloth); c.fillStyle = skin; c.fillRect(175, 205, 50, 60); ell(c, 200, 150, 66, 84, 0, skin); ell(c, 174, 140, 13, 10, 0, '#fff'); ell(c, 226, 140, 13, 10, 0, '#fff'); circle(c, 177, 141, 6, '#1a120c'); circle(c, 229, 141, 6, '#1a120c'); ell(c, 200, 168, 13, 9, 0, 'rgba(0,0,0,.22)'); c.strokeStyle = '#6b1f16'; c.lineWidth = 6; c.beginPath(); c.arc(200, 186, 22, 0.3, 2.8); c.stroke(); hat(c); extra?.(c); };
@@ -61,7 +61,23 @@ export function artAtlas() {
     (c) => { bg(c, '#ff7b54', '#ffb26b'); c.fillStyle = '#ffd56f'; c.fillRect(60, 120, 280, 120); c.fillStyle = '#f7f7f7'; c.fillRect(60, 120, 280, 24); c.fillStyle = '#2b4162'; for (const x of [80, 146, 212, 278]) c.fillRect(x, 154, 48, 36); circle(c, 120, 244, 26, '#222'); circle(c, 280, 244, 26, '#222'); circle(c, 120, 244, 11, '#ccc'); circle(c, 280, 244, 11, '#ccc'); },
     (c) => { bg(c, '#23395b', '#406e8e'); face(c, '#5b3622', (c) => { ell(c, 200, 84, 84, 32, 0, '#16243d'); circle(c, 200, 84, 11, '#ffd166'); }, '#16243d', (c) => { c.strokeStyle = '#1a120c'; c.lineWidth = 12; c.beginPath(); c.moveTo(170, 172); c.quadraticCurveTo(200, 160, 230, 172); c.stroke(); }); },
   ];
-  return tex(canvas(W * ART_COLS, H * ART_ROWS, (c) => { c.fillStyle = '#ddd'; c.fillRect(0, 0, 9999, 9999); A.forEach((f, i) => { c.save(); c.translate((i % ART_COLS) * W, Math.floor(i / ART_COLS) * H); c.beginPath(); c.rect(0, 0, W, H); c.clip(); f(c); c.restore(); }); }));
+  const label = (c: Ctx, t: string, y: number, size: number, f: string) => { c.fillStyle = f; c.font = `${size}px "Lilita One", sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(t, 200, y, 370); };
+  const promo = (a: string, b: string, t1: string, t2: string, draw: (c: Ctx) => void) => (c: Ctx) => { bg(c, a, a); c.fillStyle = b; c.beginPath(); for (let i = 0; i < 24; i++) { const r = i % 2 ? 150 : 185, k = (i / 24) * Math.PI * 2; c.lineTo(200 + Math.cos(k) * r, 165 + Math.sin(k) * r); } c.fill(); draw(c); label(c, t1, 52, 56, '#17171c'); label(c, t2, 280, 48, '#fff'); };
+  const book = (a: string, t1: string, t2: string, draw: (c: Ctx) => void) => (c: Ctx) => { bg(c, a, '#17171c'); draw(c); label(c, t1, 48, 46, '#fff'); label(c, t2, 286, 30, '#ffe9b0'); };
+  const couple = (a: string, b: string) => (c: Ctx) => { bg(c, a, b); for (const [x, d] of [[145, 0], [255, 1]]) { ell(c, x, 330, 70, 110, 0, d ? '#26263a' : '#fff'); ell(c, x, 165, 45, 56, 0, d ? '#855030' : '#a8693f'); ell(c, x, 118, 46, 24, 0, '#1c1410'); circle(c, x - 15, 160, 5, '#1a120c'); circle(c, x + 15, 160, 5, '#1a120c'); c.strokeStyle = '#6b1f16'; c.lineWidth = 5; c.beginPath(); c.arc(x, 178, 17, 0.3, 2.8); c.stroke(); } circle(c, 188, 60, 15, '#e63946'); circle(c, 212, 60, 15, '#e63946'); poly(c, [175, 67, 225, 67, 200, 96], '#e63946'); };
+  const SETS: Record<string, typeof A> = {
+    musee: A,
+    biblio: [
+      book('#7b2d26', 'LE MARGOUILLAT', 'Le roman qui remue la tête', (c) => { ell(c, 200, 180, 95, 24, -0.2, '#e07a3f'); ell(c, 298, 156, 34, 22, -0.3, '#e07a3f'); circle(c, 310, 150, 5, '#111'); for (const x of [150, 240]) { c.fillStyle = '#e07a3f'; c.fillRect(x, 190, 10, 40); } }),
+      book('#14539a', 'SILENCE !', 'Lire, c’est voyager', (c) => { circle(c, 200, 165, 66, '#a8693f'); circle(c, 176, 152, 8, '#111'); circle(c, 224, 152, 8, '#111'); c.fillStyle = '#7d4a2b'; c.beginPath(); c.roundRect(190, 165, 20, 88, 10); c.fill(); }),
+      book('#1b4d3e', 'LES PLANÈTES', 'Expo au rayon sciences', (c) => { circle(c, 120, 170, 44, '#ffb703'); circle(c, 215, 150, 24, '#e4572e'); circle(c, 300, 190, 36, '#8ecae6'); ell(c, 300, 190, 62, 10, -0.3, 'rgba(255,255,255,.55)'); }),
+      book('#5a3e85', 'AVENTURE', 'Tome 12 : encore perdu', (c) => { poly(c, [40, 250, 150, 110, 220, 210, 290, 90, 370, 250], '#2a9d8f'); circle(c, 320, 80, 22, '#ffd23f'); }), A[1], A[4],
+    ],
+    marche: [promo('#6dbb4f', '#fff27a', 'BANANES', '−30 %', (c) => { for (let k = 0; k < 4; k++) { c.strokeStyle = k % 2 ? '#f4d03f' : '#e6b800'; c.lineWidth = 26; c.beginPath(); c.arc(200, 90 + k * 16, 80, 0.5, 2.6); c.stroke(); } }), promo('#e2483d', '#ffd23f', 'ON EMBAUCHE', 'Sourire exigé', (c) => { circle(c, 200, 165, 62, '#a8693f'); circle(c, 178, 152, 7, '#111'); circle(c, 222, 152, 7, '#111'); c.strokeStyle = '#6b1f16'; c.lineWidth = 9; c.beginPath(); c.arc(200, 172, 30, 0.2, 2.9); c.stroke(); })],
+    mariage: [couple('#ffd6e0', '#e79bb1'), couple('#ffe8a3', '#f4a259'), couple('#c8e7ff', '#7fb0d8'), couple('#d9f2d0', '#7cc25a'), couple('#efe0ff', '#b48cf2')],
+  };
+  const L = SETS[set] ?? A;
+  return tex(canvas(W * ART_COLS, H * ART_ROWS, (c) => { c.fillStyle = '#ddd'; c.fillRect(0, 0, 9999, 9999); (L.length < 20 ? Array.from({ length: Math.max(L.length, 17) }, (_, i) => L[i % L.length]) : L).forEach((f, i) => { c.save(); c.translate((i % ART_COLS) * W, Math.floor(i / ART_COLS) * H); c.beginPath(); c.rect(0, 0, W, H); c.clip(); f(c); c.restore(); }); }));
 }
 
 export function floorTexture(tile: string, a: string, b: string) {
@@ -69,6 +85,7 @@ export function floorTexture(tile: string, a: string, b: string) {
     c.fillStyle = a; c.fillRect(0, 0, 256, 256);
     if (tile === 'check') { c.fillStyle = b; c.fillRect(0, 0, 128, 128); c.fillRect(128, 128, 128, 128); c.strokeStyle = 'rgba(0,0,0,.08)'; c.lineWidth = 3; c.strokeRect(0, 0, 128, 128); c.strokeRect(128, 128, 128, 128); }
     else if (tile === 'wood') for (let j = 0; j < 8; j++) for (let i = 0; i < 2; i++) { c.fillStyle = (i + j) % 2 ? a : b; c.fillRect(i * 128 + (j % 2) * 64, j * 32, 128, 32); c.fillStyle = b; if (j % 2 && i) c.fillRect(0, j * 32, 64, 32); c.fillStyle = 'rgba(0,0,0,.18)'; c.fillRect(0, j * 32, 256, 2); c.fillRect(i * 128 + (j % 2) * 64, j * 32, 2, 32); }
+    else if (tile === 'grass') for (let i = 0; i < 240; i++) { c.fillStyle = i % 3 ? b : '#8fd06a'; c.fillRect((i * 97) % 256, (i * 61) % 256, 5, 12); }
     else { c.fillStyle = b; c.fillRect(0, 0, 256, 3); c.fillRect(0, 0, 3, 256); }
   })); t.wrapS = t.wrapT = THREE.RepeatWrapping; return t;
 }

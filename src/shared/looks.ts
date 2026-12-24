@@ -14,8 +14,11 @@ export const ARCHETYPES = [
   { key: 'touriste', name: 'Le touriste' },
   { key: 'guide', name: 'La guide' },
   { key: 'police', name: 'Le Limier' },
+  { key: 'mariee', name: 'La mariée' },
+  { key: 'marie', name: 'Le marié' },
 ] as const;
 export const VARIANTS = 4;
 export const PLAYABLE = 12; // les 12 premiers archétypes sont jouables
 export const GUIDE_LOOK = 12 * VARIANTS;
+export const BRIDE = 14 * VARIANTS, GROOM = 15 * VARIANTS;
 export const COP_LOOK = 13 * VARIANTS;

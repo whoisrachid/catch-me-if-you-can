@@ -18,7 +18,7 @@ export class Builder {
   }
   box(w: number, h: number, d: number, color: string, x: number, y: number, z: number, r?: [number, number, number]) { return this.add(new THREE.BoxGeometry(w, h, d), color, x, y, z, r); }
   cyl(r0: number, r1: number, h: number, color: string, x: number, y: number, z: number, r?: [number, number, number], seg = 16) { return this.add(new THREE.CylinderGeometry(r0, r1, h, seg), color, x, y, z, r); }
-  ball(r: number, color: string, x: number, y: number, z: number, s?: [number, number, number], rot?: [number, number, number]) { return this.add(new THREE.SphereGeometry(r, 18, 13), color, x, y, z, rot, s); }
+  ball(r: number, color: string, x: number, y: number, z: number, s?: [number, number, number], rot?: [number, number, number]) { const small = r < 0.13, a = Builder.low ? (small ? 10 : r < 0.3 ? 13 : 18) : small ? 10 : 18, b = Builder.low ? (small ? 8 : 10) : small ? 7 : 13; return this.add(new THREE.SphereGeometry(r, a, b), color, x, y, z, rot, s); }
   ring(r: number, t: number, color: string, x: number, y: number, z: number, rot?: [number, number, number], arc = Math.PI * 2) { return this.add(new THREE.TorusGeometry(r, t, 8, 24, arc), color, x, y, z, rot); }
   mesh(mat: THREE.Material, shadow = true) { if (!this.parts.length) return new THREE.Group(); const m = new THREE.Mesh(mergeGeometries(this.parts), mat); m.castShadow = shadow; m.receiveShadow = true; m.matrixAutoUpdate = false; return m; }
 }

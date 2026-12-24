@@ -3,7 +3,7 @@ import type { Role } from './types';
 export interface LobbyPlayer { id: string; name: string; look: number; ready: boolean; online: boolean }
 export interface Lobby { code: string; host: string; isPrivate: boolean; map: string; fill: number; players: LobbyPlayer[]; state: 'lobby' | 'count' | 'game'; count: number }
 export interface JoinOpts { name: string; look: number; isPrivate?: boolean }
-export interface ChatMsg { from: string; text: string; team?: Role }
+export interface ChatMsg { from: string; text: string; team?: Role; at?: number }
 export interface RoomInfo { code: string; players: number; max: number; map: string }
 export const cleanName = (s: unknown) => (typeof s === 'string' ? s.replace(/[\p{C}<>]/gu, '').trim().slice(0, 16) : '') || 'Invité';
 export const cleanText = (s: unknown) => (typeof s === 'string' ? s.replace(/\p{C}/gu, '').trim().slice(0, 120) : '');

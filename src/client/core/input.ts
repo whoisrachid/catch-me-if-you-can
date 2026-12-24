@@ -23,7 +23,7 @@ export class Controls {
     if (e.code === 'Escape') { if (performance.now() - this.pausedAt < 300) return; this.pausedAt = performance.now(); this.release(); set({ paused: !s.paused, panel: null, settingsOpen: false }); return; } if (s.paused || s.result) return; this.keys.add(e.code); const n = /^(Digit|Numpad)([1-8])$/.exec(e.code);
     if (n) { const i = +n[2] - 1; if (s.hud?.me?.q) { if (i < 3) this.act({ a: 'answer', i }); } else if (s.panel === 'phrases') { this.act({ a: 'phrase', i }); set({ panel: null }); } else { this.act({ a: 'emote', i }); set({ panel: null }); } }
     else if (e.code === 'KeyE') this.act({ a: 'use' }); else if (e.code === 'KeyF') this.act({ a: 'alt' }); else if (e.code === 'Space') this.jumpAt = performance.now(); else if (e.code === 'Tab') set({ board: true });
-    else if (e.code === 'KeyT') set({ panel: s.panel === 'emotes' ? null : 'emotes' }); else if (e.code === 'KeyV') set({ panel: s.panel === 'phrases' ? null : 'phrases' }); else if (e.code === 'Enter' && !s.solo) { this.release(); set({ typing: true }); }
+    else if (e.code === 'KeyT') set({ panel: s.panel === 'emotes' ? null : 'emotes' }); else if (e.code === 'KeyV') set({ panel: s.panel === 'phrases' ? null : 'phrases' }); else if (e.code === 'Enter' && !s.solo) { e.preventDefault(); set({ typing: true, panel: null }); this.release(); }
   }
   /** Direction voulue dans le monde, selon l'orientation de la caméra. */
   read() {

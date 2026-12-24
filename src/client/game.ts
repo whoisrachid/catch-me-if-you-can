@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { CFG, DT } from '../shared/config';
 import { rayHit, stepBody, wrap, type Box } from '../shared/collision';
 import { COP_LOOK, VARIANTS } from '../shared/looks';
+import type { GameMap } from '../shared/maps/types';
 import { quantize } from '../shared/codec';
 import { MAPS } from '../shared/maps';
 import { ANIMS, FLAG, STRIDE, type Anim, type Body, type GameEvent, type Input, type Me, type Snap } from '../shared/types';
@@ -20,7 +21,7 @@ interface Bubble { el: HTMLDivElement; until: number }
 
 /** Assemble tout : session, prédiction, interpolation, caméra et affichage. */
 export class Game {
-  ctl: Controls; session: Session | null = null; private demo: LocalSession; private map = MAPS.musee; private world!: World; private scene = new THREE.Scene(); private cam = new THREE.PerspectiveCamera(58, 1, 0.08, 90); private gl: THREE.WebGLRenderer;
+  ctl: Controls; session: Session | null = null; private demo: LocalSession; private map: GameMap = MAPS.musee; private world!: World; private scene = new THREE.Scene(); private cam = new THREE.PerspectiveCamera(58, 1, 0.08, 90); private gl: THREE.WebGLRenderer;
   private frames: Frame[] = []; private offset = 0; private actors = new Map<number, Actor>(); private snap: Snap | null = null; private me: Me | null = null;
   private body: Body = { x: 24, y: 0, z: 20, vy: 0, yaw: 0 }; private prev: Body = { ...this.body }; private fix = new THREE.Vector3(); private pending: Input[] = []; private outbox: Input[] = []; private seq = 0; private acc = 0; private wasLock = false;
   private camD = 3.3; private focus = new THREE.Vector3(24, 1.4, 20); private last = performance.now(); private heroes: CharacterView[] = []; private bubbles = new Map<number, Bubble>(); private tags = new Map<number, HTMLDivElement>(); private marker: HTMLDivElement; private open: Box[]; private shut: Box[]; private fpsT = 0; private fpsN = 0; private slow = 0; private ratio = 1; private q: Profile = profile(); private built = ''; private fast = 0; private due = 0; private flick = 0; private moving: Input | null = null; private hudAt = 0;
@@ -33,9 +34,11 @@ export class Game {
     this.marker = document.createElement('div'); this.marker.className = 'marker'; layer.append(this.marker); this.quality(); addEventListener('resize', () => this.resize()); addEventListener('orientationchange', () => setTimeout(() => this.resize(), 250)); document.addEventListener('visibilitychange', () => { audio.sleep(document.hidden); if (document.hidden && get().screen === 'game' && get().solo && !get().result) set({ paused: true }); }); this.gl.setAnimationLoop(() => this.frame());
   }
   private newDemo() { return new LocalSession({ snap: (s) => { if (!this.session) this.onSnap(s); }, events: (e) => { if (!this.session) this.onEvents(e.filter((x) => x.t === 'say')); }, result: () => {} }, null); }
+  /** Change de décor. Rien n'est refait si c'est déjà la bonne map. */
+  setMap(id: string) { const m = MAPS[id] ?? MAPS.musee; audio.mood = m.mood; if (m === this.map) return; this.map = m; this.open = m.boxes; this.shut = [...m.boxes, m.prison.door]; this.clear(); this.build(); }
   /** Construit le décor au niveau de détail voulu. */
   private build() {
-    const q = this.q, k = `${q.low}${q.simple}${q.shadow}${q.tex}`; if (k === this.built) return; this.built = k; this.world?.dispose(); setTextureScale(q.tex); setCharacterDetail(q.low, q.simple); this.gl.shadowMap.enabled = q.shadow > 0; this.world = new World(this.map, this.scene, q);
+    const q = this.q, k = `${this.map.id}${q.low}${q.simple}${q.shadow}${q.tex}`; if (k === this.built) return; this.built = k; this.world?.dispose(); setTextureScale(q.tex); setCharacterDetail(q.low, q.simple); this.gl.shadowMap.enabled = q.shadow > 0; this.world = new World(this.map, this.scene, q);
     for (const a of this.actors.values()) a.v.rebuild(); for (const h of this.heroes) h.rebuild();
   }
   quality() { this.q = profile(); this.build(); this.ratio = 1; this.resize(); }
@@ -121,9 +124,9 @@ export class Game {
   }
 
   private labels(now: number, playing: boolean) {
-    for (const [id, b] of this.bubbles) { const a = this.actors.get(id); if (!a || now > b.until) { b.el.remove(); this.bubbles.delete(id); continue; } const p = a.v.group.position; this.place(b.el, p.x, p.y + (a.v.anim.startsWith('sit') || a.v.anim === 'eat' ? 1.55 : 2.1), p.z, playing ? 11 : 6); }
+    for (const [id, b] of this.bubbles) { const a = this.actors.get(id); if (!a || now > b.until) { b.el.remove(); this.bubbles.delete(id); continue; } const p = a.v.group.position; this.place(b.el, p.x, p.y + (a.v.anim.startsWith('sit') || a.v.anim === 'eat' ? 1.55 : 2.1), p.z, playing ? (get().touch ? 7 : 10) : 6); }
     const s = this.snap, want = new Map<number, [string, string]>(); if (playing && s && this.me) { for (const [id, n] of s.cops) if (id !== this.me.id) want.set(id, [n, 'cop']); for (const [id, n] of this.me.mates) want.set(id, [n, 'mate']); const e = this.frames.at(-1)?.e; if (e) for (const [id, v] of e) if (v[7] & FLAG.alert) want.set(id, ['!', 'alert']); }
-    for (const [id, [n, c]] of want) { let el = this.tags.get(id); if (!el) { el = document.createElement('div'); this.layer.append(el); this.tags.set(id, el); } if (el.textContent !== n) el.textContent = n; el.className = 'tag ' + c; const a = this.actors.get(id); if (!a) { el.style.display = 'none'; continue; } const p = a.v.group.position; this.place(el, p.x, p.y + (this.bubbles.has(id) ? 2.5 : 2), p.z, c === 'mate' ? 40 : 16, c !== 'mate'); } for (const [id, el] of this.tags) if (!want.has(id)) { el.remove(); this.tags.delete(id); }
+    for (const [id, [n, c]] of want) { let el = this.tags.get(id); if (!el) { el = document.createElement('div'); this.layer.append(el); this.tags.set(id, el); } const a = this.actors.get(id), far = c === 'mate' && !!a && a.v.group.position.distanceTo(this.cam.position) > 11, txt = far ? '' : n; if (el.textContent !== txt) el.textContent = txt; el.className = `tag ${c} ${far ? 'far' : ''}`; if (!a) { el.style.display = 'none'; continue; } const p = a.v.group.position; this.place(el, p.x, p.y + (this.bubbles.has(id) ? 2.5 : 2), p.z, c === 'mate' ? 40 : 16, c !== 'mate'); } for (const [id, el] of this.tags) if (!want.has(id)) { el.remove(); this.tags.delete(id); }
     const u = this.me?.useAt; if (playing && u && (this.me!.use || this.me!.alt)) this.place(this.marker, u[0], u[1], u[2], 8, false); else this.marker.style.display = 'none';
   }
   /** Pour les tests et les captures : affiche une image à un instant donné. */

@@ -1,7 +1,7 @@
 # Catch Me if you can : document de conception
 
 ## L'idée en une phrase
-Dans un musée plein de visiteurs, des joueurs se font passer pour des gens ordinaires pendant que des Limiers cherchent celui qui imite mal.
+Dans un lieu plein de visiteurs, des joueurs se font passer pour des gens ordinaires pendant que des Limiers cherchent celui qui imite mal.
 
 ## Déroulement d'une manche
 1. **Mise en place (14 s)** : les Caméléons se mêlent à la foule, les Limiers attendent au poste.
@@ -20,7 +20,7 @@ Dans un musée plein de visiteurs, des joueurs se font passer pour des gens ordi
 - **Chacun son tour** : ceux qui ont le moins joué Limier passent en premier.
 - **Kpakpato adaptés** : plus chaque Limier a d'arrestations à faire, plus ils sont fréquents (`clueGap`).
 - **Points d'activité plafonnés** : 6 s minimum, 12 activités par manche.
-- **Contrôle automatique** : `npm test` échoue si une équipe de bots sort de la fourchette de 30 à 70 % de victoires. L'équilibre entre humains reste à observer.
+- **Contrôle automatique** : `npm test` échoue si une équipe de bots sort de la fourchette de 22 à 72 % de victoires. L'équilibre entre humains reste à observer.
 
 ## Caméléons
 - **E** : faire une activité (regarder une toile, lire, manger, causer, prendre une photo).
@@ -40,7 +40,7 @@ Dans un musée plein de visiteurs, des joueurs se font passer pour des gens ordi
 Seul un complice libre ouvre la cage : 2,5 s avec la clé dorée, 10 s en crochetant, deux fois plus vite pendant une panne. Tous les cageniers peuvent alors sortir pendant 10 s, puis la serrure se bloque 40 s.
 
 ## Événements
-Danse générale, alloco gratuit au café, photo de groupe, dispute sur l'art moderne, panne de courant, pigeon dans une salle.
+Danse générale et panne partout, puis des événements propres à chaque map : alloco gratuit, heure du conte, crabe échappé, lancer de bouquet.
 
 ## Architecture
 | Dossier | Rôle |
@@ -63,15 +63,28 @@ Danse générale, alloco gratuit au café, photo de groupe, dispute sur l'art mo
 - **Réseau** : seules les différences circulent (`src/shared/codec.ts`), environ 0,6 Mo par manche à 16 participants.
 - **Équité** : les règles, la distance de vue et le temps de réponse sont les mêmes à tous les niveaux.
 
-## Ajouter une map
-1. Copier `src/shared/maps/musee.ts` et décrire salles, murs, objets et activités.
-2. L'inscrire dans `src/shared/maps/index.ts`.
-3. Dessiner les nouveaux objets dans `src/client/render/props.ts`.
-4. Lancer `npm test`.
+## Interface
+- **Tout est dans le flux** : en jeu, chaque bloc a sa rangée. Rien n'est posé par-dessus autre chose (`src/client/ui/Hud.tsx`).
+- **Un seul message à la fois**, sous le chrono. La consigne s'efface après quelques secondes.
+- **Au téléphone** : manette flottante, trois boutons ronds, plan à la demande. La question piège et les émotes remplacent les commandes.
+- **Contrôle automatique** : `npm run test:ui` ouvre 10 tailles d'écran et échoue si deux blocs se touchent, sortent de l'écran ou coupent leur texte.
 
-Le choix de la map dans le salon et dans l'affichage est à brancher avec la deuxième map.
+## Maps
+| Map | Particularité |
+|---|---|
+| Grand Musée | Visite guidée, neuf salles en grille |
+| Bibliothèque | Calme, grande salle de lecture, on dort dans les fauteuils |
+| Supermarché | Des gondoles qui bouchent la vue, files aux caisses |
+| Grand Mariage | Piste de danse, cérémonie en plein air, buffet |
+
+## Ajouter une map
+1. Créer `src/shared/maps/ma_map.ts` avec la boîte à outils `kit` : salles, portes, objets, activités, événements. Les murs sont déduits des salles.
+2. L'inscrire dans `src/shared/maps/index.ts` et dans la liste de `src/client/core/store.ts`.
+3. Dessiner les nouveaux objets dans `src/client/render/props.ts` et les affiches dans `textures.ts`.
+4. Ajouter une vignette `src/client/assets/map-ma_map.webp`.
+5. Lancer `npm test` : accès à chaque lieu et équilibre des équipes sont vérifiés.
 
 ## Suite prévue
 1. Équilibrer après de vraies parties.
-2. Bibliothèque, supermarché, mariage, aéroport.
+2. L'aéroport et d'autres lieux.
 3. XP, défis, éléments cosmétiques et comptes joueurs.

@@ -26,7 +26,7 @@ function chooseSpot(s: Sim, c: Char, room = -1) {
   let best = -1, bw = 0;
   for (const p of s.map.spots) {
     if (s.occ[p.id] >= 0 || s.claim[p.id] >= 0 || p.id === c.lastSpot || (room >= 0 && p.room !== room)) continue;
-    const d = Math.hypot(p.x - c.b.x, p.z - c.b.z); let w = 1 / (4 + d) + 0.01; if (p.room === c.brain!.fav) w *= 2; if (p.room === 8 || p.room === s.map.prison.room) w *= 0.45;
+    const d = Math.hypot(p.x - c.b.x, p.z - c.b.z); let w = 1 / (4 + d) + 0.01; if (p.room === c.brain!.fav) w *= 2; if (p.room === s.copRoom || p.room === s.map.prison.room) w *= 0.45;
     if (p.kind === 'causerie') { const mate = s.map.spots.some((q) => q.kind === 'causerie' && q !== p && Math.hypot(q.x - p.x, q.z - p.z) < 2 && s.occ[q.id] >= 0); w *= mate ? 3.5 : 0.6; }
     w *= s.rng.next(); if (w > bw) { bw = w; best = p.id; }
   }
@@ -42,6 +42,7 @@ export function pause(s: Sim, c: Char, t: number, anim: Char['emote'] = null) { 
 /** La routine d'un visiteur ordinaire, avec ses petites hésitations. */
 export function thinkNpc(s: Sim, c: Char, dt: number) {
   const b = c.brain!, r = s.rng;
+  if (b.mode === 'still') { const a = s.map.extras[-b.fav - 100].anims; if (!c.emote) { c.emote = r.pick(a); c.emoteUntil = s.now + r.range(4, 9); } return; }
   if (b.mode === 'tour') return thinkTour(s, c, dt);
   if (follow(s, c, dt)) {
     if (b.mode === 'go' && !b.run) {
@@ -65,8 +66,8 @@ function thinkTour(s: Sim, c: Char, dt: number) {
     const gx = stop.x + Math.cos(stop.yaw) * 1.1, gz = stop.z - Math.sin(stop.yaw) * 1.1;
     if (Math.hypot(gx - c.b.x, gz - c.b.z) > 0.6) { c.emote = null; goTo(s, c, gx, gz, () => { T.until = s.now + 13; }); return; }
     c.b.yaw = turn(c.b.yaw, stop.yaw + Math.PI + 0.5, 5 * dt); c.emote = 'talk'; c.emoteUntil = s.now + 1;
-    if (s.now > T.until) { T.i = (T.i + 1) % s.map.tour.length; T.until = s.now + 60; s.say(c, s.rng.pick(['On avance, s’il vous plaît !', 'Suivez la guide !', 'Par ici, les amis !'])); }
-    else if (s.rng.chance(0.1 * dt)) s.say(c, s.rng.pick(['Et ici, un chef-d’œuvre.', 'On ne touche pas, hein !', 'L’artiste a mangé avant de peindre.', 'Observez bien le regard.']));
+    if (s.now > T.until) { T.i = (T.i + 1) % s.map.tour.length; T.until = s.now + 60; s.say(c, s.rng.pick(s.map.lines.tourGo)); }
+    else if (s.rng.chance(0.1 * dt)) s.say(c, s.rng.pick(s.map.lines.tourTalk));
   } else {
     const k = -b.fav - 1, a = stop.yaw + Math.PI + (k - 1.5) * 0.55, d = 1.7, gx = stop.x + Math.sin(a) * d, gz = stop.z + Math.cos(a) * d;
     if (Math.hypot(gx - c.b.x, gz - c.b.z) > 0.7) { if (s.now < b.until) return; b.until = s.now + 1; c.emote = null; if (!goTo(s, c, gx, gz, () => { b.until = s.now + s.rng.range(0.3, 1.8); })) b.until = s.now + 3; return; }
@@ -94,7 +95,7 @@ export function thinkBotFaux(s: Sim, c: Char, dt: number) {
 export function thinkBotCop(s: Sim, c: Char, dt: number) {
   const b = c.brain!, p = c.p!, r = s.rng, m = s.map;
   for (const o of s.chars) {
-    if (o.p?.role === 'police' || o.p?.prisoner) { b.sus.delete(o.id); continue; }
+    if (o.p?.role === 'police' || o.p?.prisoner || (!o.p && o.brain?.mode === 'still')) { b.sus.delete(o.id); continue; }
     let v = b.sus.get(o.id) ?? 0; const d = s.dist(c, o);
     if (d < (s.dark ? 4 : 13) && Math.cos(Math.atan2(o.b.x - c.b.x, o.b.z - c.b.z) - c.b.yaw) > 0.2 && s.sees(c, o)) {
       if (o.running && s.now > s.alarmUntil && !s.dark) v += 15 * dt; if (o.b.y > 0.1 && o.spot < 0) v += 40 * dt; if (s.now < o.alertUntil) v += 13 * dt;

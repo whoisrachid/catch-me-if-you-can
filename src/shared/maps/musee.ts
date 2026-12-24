@@ -1,10 +1,7 @@
-import type { Box } from '../collision';
-import type { Anim } from '../types';
-import type { Art, GameMap, Prop, Room, Spot } from './types';
+import { kit, H, N, S, E, W } from './kit';
+import type { GameMap, Room } from './types';
 
-const X = [0, 16, 32, 48], Z = [0, 11, 23, 34], T = 0.18, H = 4.6;
-const N = Math.PI, S = 0, E = Math.PI / 2, W = -Math.PI / 2; // directions du regard
-
+const X = [0, 16, 32, 48], Z = [0, 11, 23, 34];
 const R = (name: string, at: string, c: number, r: number, wall: string, floor: [string, string], tile: Room['tile']): Room => ({ name, at, x0: X[c], x1: X[c + 1], z0: Z[r], z1: Z[r + 1], wall, floor, tile });
 const rooms: Room[] = [
   R('Salle des Portraits', 'dans la salle des Portraits', 0, 0, '#c8443c', ['#b9834f', '#a87343'], 'wood'),
@@ -18,46 +15,8 @@ const rooms: Room[] = [
   R('Poste de sécurité', 'au poste de sécurité', 2, 2, '#41507a', ['#7f8bab', '#76819f'], 'check'),
 ];
 
-const walls: Box[] = [], doors: GameMap['doors'] = [];
-const wall = (vert: boolean, at: number, a: number, b: number, gaps: [number, number][] = []) => {
-  let p = a;
-  for (const [g0, g1] of [...gaps, [b, b] as [number, number]]) {
-    if (g0 > p) walls.push(vert ? { x0: at - T, x1: at + T, z0: p, z1: g0, h: H } : { x0: p, x1: g0, z0: at - T, z1: at + T, h: H });
-    if (g1 > g0) doors.push(vert ? { x: at, z: (g0 + g1) / 2, w: g1 - g0, vert } : { x: (g0 + g1) / 2, z: at, w: g1 - g0, vert });
-    p = g1;
-  }
-};
-wall(false, 0, 0, 48); wall(false, 34, 0, 48); wall(true, 0, 0, 34); wall(true, 48, 0, 34);
-wall(true, 16, 0, 34, [[4.2, 6.8], [15, 19], [27, 29.6]]);
-wall(true, 32, 0, 34, [[5.6, 8.2], [15, 19], [27, 29.6]]);
-wall(false, 11, 0, 48, [[6.6, 9.4], [21.5, 26.5], [44.2, 46.8]]);
-wall(false, 23, 0, 48, [[6.6, 9.4], [21.5, 26.5], [38.4, 41]]);
-
-const boxes: Box[] = [...walls], props: Prop[] = [], arts: Art[] = [], spots: Spot[] = [];
-const roomAt = (x: number, z: number) => rooms.findIndex((r) => x >= r.x0 && x <= r.x1 && z >= r.z0 && z <= r.z1);
-const box = (x: number, z: number, w: number, d: number, h: number) => boxes.push({ x0: x - w / 2, x1: x + w / 2, z0: z - d / 2, z1: z + d / 2, h });
-const prop = (type: string, x: number, z: number, w = 0, d = 0, h = 1, extra: Record<string, any> = {}) => { props.push({ type, x, z, w, d, h, ...extra }); if (w) box(x, z, w, d, h); };
-const spot = (kind: string, anim: Anim, x: number, z: number, yaw: number, verb: string, done: string, dur: [number, number], seat?: [number, number, number]) =>
-  spots.push({ id: spots.length, room: roomAt(x, z), kind, anim, x, z, yaw, verb, done, dur, seat });
-
-/** Une toile au mur, avec deux places pour la regarder. */
-let artN = 0;
-const art = (side: 'n' | 's' | 'e' | 'w', wallAt: number, along: number, w = 2, h = 1.6, y = 2.05) => {
-  const yaw = { n: S, s: N, w: E, e: W }[side], off = T + 0.05, dx = Math.sin(yaw), dz = Math.cos(yaw);
-  const ax = side === 'n' || side === 's' ? along : wallAt + dx * off, az = side === 'n' || side === 's' ? wallAt + dz * off : along;
-  arts.push({ x: ax, y, z: az, yaw, w, h, i: artN++ });
-  for (const k of [-0.6, 0.6]) spot('toile', k < 0 ? 'look' : artN % 3 ? 'look' : 'photo', ax + dx * 1.75 + dz * k, az + dz * 1.75 - dx * k, yaw + Math.PI, k < 0 || artN % 3 ? 'Regarder la toile' : 'Photographier la toile', "Je regardais une toile", [6, 15]);
-};
-const look = (x: number, z: number, tx: number, tz: number, verb: string, done: string, anim: Anim = 'look') => spot('oeuvre', anim, x, z, Math.atan2(tx - x, tz - z), verb, done, [5, 12]);
-const bench = (x: number, z: number, yaw: number) => {
-  const along = Math.abs(Math.sin(yaw)) > 0.5; prop('bench', x, z, along ? 0.6 : 2.2, along ? 2.2 : 0.6, 0.5, { yaw });
-  for (const k of [-0.55, 0.55]) { const sx = x + (along ? 0 : k), sz = z + (along ? k : 0); spot('banc', 'sit', sx + Math.sin(yaw) * 0.8, sz + Math.cos(yaw) * 0.8, yaw, "S'asseoir", 'Je me reposais sur un banc', [8, 20], [sx, 0.36, sz]); }
-};
-const chat = (x: number, z: number, n = 3, r = 0.75, a0 = 0.4) => { for (let k = 0; k < n; k++) { const a = a0 + (k * Math.PI * 2) / n; spot('causerie', 'talk', x + Math.sin(a) * r, z + Math.cos(a) * r, a + Math.PI, 'Se joindre à la causerie', 'Je causais avec des gens', [8, 20]); } };
-const chair = (x: number, z: number, yaw: number, anim: Anim, verb: string, done: string, dur: [number, number], side: number) => {
-  props.push({ type: 'chair', x, z, yaw }); box(x, z, 0.5, 0.5, 0.9);
-  spot(anim === 'eat' ? 'repas' : 'lecture', anim, x + Math.cos(yaw) * 0.75 * side, z - Math.sin(yaw) * 0.75 * side, yaw, verb, done, dur, [x, 0.36, z]);
-};
+const K = kit(rooms, [[16, 5.5, 2.6, true], [16, 17, 4, true], [16, 28.3, 2.6, true], [32, 6.9, 2.6, true], [32, 17, 4, true], [32, 28.3, 2.6, true], [8, 11, 2.8, false], [24, 11, 5, false], [45.5, 11, 2.6, false], [8, 23, 2.8, false], [24, 23, 5, false], [39.7, 23, 2.6, false]]);
+const { props, spots, prop, spot, art, look, bench, chat, chair, cage } = K;
 
 // — Salle des Portraits
 art('n', 0, 3, 2, 2.2); art('n', 0, 8, 2.6, 1.9); art('n', 0, 13, 2, 2.2); art('w', 0, 3.2, 2, 1.8); art('w', 0, 7.6, 2, 1.8); art('s', 11, 3.4, 2.2, 1.7); art('s', 11, 12.8, 2.2, 1.7);
@@ -69,10 +28,7 @@ for (const [x, z, k] of [[20, 3.4, 0], [24, 2.6, 1], [28, 3.4, 2], [20, 7.8, 3],
 prop('case', 24, 6.4, 1.8, 1, 1.5); look(22.4, 6.6, 24, 6.4, 'Observer les pagnes royaux', "J'observais la vitrine"); look(25.6, 6.6, 24, 6.4, 'Observer les pagnes royaux', "J'observais la vitrine");
 art('n', 0, 18.4, 1.8, 1.8); art('n', 0, 29.6, 1.8, 1.8); prop('drum', 17.2, 9.8, 0.9, 0.9, 1.1); prop('drum', 30.8, 9.9, 0.9, 0.9, 1.1);
 // — Réserve et cellule
-const cell: Box = { x0: 37, z0: 0.18, x1: 43, z1: 3.8, h: 3 };
-const door: Box = { x0: 39.2, x1: 40.8, z0: 3.72, z1: 3.88, h: 3, see: true };
-boxes.push({ x0: 37, x1: 39.2, z0: 3.72, z1: 3.88, h: 3, see: true }, { x0: 40.8, x1: 43, z0: 3.72, z1: 3.88, h: 3, see: true }, { x0: 36.92, x1: 37.08, z0: 0, z1: 3.88, h: 3, see: true }, { x0: 42.92, x1: 43.08, z0: 0, z1: 3.88, h: 3, see: true });
-props.push({ type: 'cell', x: 40, z: 2 });
+const prison = cage(40);
 prop('crates', 34, 1.6, 2.2, 1.6, 1.9, { k: 0 }); prop('crates', 46.2, 1.8, 2, 2, 2.4, { k: 1 }); prop('crates', 36.4, 9.9, 3, 1.2, 1.5, { k: 2 }); prop('statue', 46.9, 6.4, 1, 1, 2.4, { k: 0 }); prop('shelfmetal', 41, 10.3, 3.4, 0.7, 2.4);
 look(45.5, 6.6, 46.9, 6.4, 'Étudier la statue', "J'étudiais une statue en réserve"); look(41, 9, 41, 10.3, 'Examiner les archives', "J'examinais les archives"); look(36.4, 8.7, 36.4, 9.9, 'Regarder les caisses', 'Je regardais les caisses'); look(34.2, 3.2, 34, 1.6, 'Regarder les caisses', 'Je regardais les caisses');
 chat(44.6, 9, 2, 0.6);
@@ -104,20 +60,20 @@ prop('rack', 30.4, 24.2, 2, 0.6, 1.6); bench(20.6, 28.3, E); chat(28, 27.6, 3); 
 prop('screens', 40, 33.3, 5, 0.8, 2.2); prop('desk', 40, 31.4, 3.6, 0.9, 1); prop('lockers', 47.4, 28, 0.8, 4, 2.2); prop('rack', 34.2, 33.2, 2, 0.6, 1.6); bench(34, 25, S); prop('plant', 46.9, 24, 0.7, 0.7, 1.6);
 look(43.6, 31.8, 42, 33.3, 'Regarder les écrans', 'Je demandais mon chemin aux Limiers'); chat(43.4, 27, 2, 0.6); art('e', 48, 31.8, 1.8, 1.4);
 
-boxes.push(...([] as Box[]));
 
 export const musee: GameMap = {
-  id: 'musee', name: 'Le Grand Musée', tagline: 'On touche avec les yeux !', W: 48, D: 34, H,
-  rooms, walls, boxes, doors, spots, props, arts,
-  prison: { room: 2, cell, door, lock: { x: 40, z: 4.5, yaw: N }, inside: { x: 40, z: 1.9, yaw: S } },
-  copSpawn: { x: 40, z: 27.4, yaw: N },
-  keys: [{ x: 45.8, z: 31.6 }, { x: 0.9, z: 24.2 }, { x: 45.4, z: 13 }, { x: 15, z: 14.6 }],
-  fuse: { x: 47.1, z: 21.6, yaw: E }, alarm: { x: 24, z: 7.6, yaw: N },
-  racks: [{ x: 30.4, z: 25.1, yaw: N }, { x: 34.2, z: 32.3, yaw: S }], stage: { x: 24, z: 20.6 },
+  id: 'musee', name: 'Grand Musée', into: 'dans le musée', from: 'du musée', mood: 'musee', W: 48, D: 34, H, rooms, walls: K.walls, boxes: K.boxes, doors: K.doors, spots, props, arts: K.arts, artSet: 'musee', prison, help: 1, extras: [],
+  copSpawn: { x: 40, z: 27.4, yaw: N }, keys: [{ x: 45.8, z: 31.6 }, { x: 0.9, z: 24.2 }, { x: 45.4, z: 13 }, { x: 15, z: 14.6 }], fuse: { x: 47.1, z: 21.6, yaw: E }, alarm: { x: 24, z: 7.6, yaw: N }, racks: [{ x: 30.4, z: 25.1, yaw: N }, { x: 34.2, z: 32.3, yaw: S }],
   tour: [{ x: 8, z: 2.6, yaw: N }, { x: 2.7, z: 5.4, yaw: W }, { x: 24, z: 4.4, yaw: N }, { x: 28, z: 5.4, yaw: N }, { x: 24, z: 20.2, yaw: N }, { x: 11, z: 17, yaw: W }, { x: 3, z: 15.2, yaw: W }, { x: 5, z: 13.6, yaw: N }],
-  events: ['danse', 'gateau', 'photo', 'dispute', 'panne', 'pigeon'],
+  events: [
+    { kind: 'danse', news: 'Le DJ du musée : « Tout le monde danse ! »' }, { kind: 'panne', news: 'Panne de courant !' }, { kind: 'fuite', news: 'Un pigeon s’est invité : {salle} !', sfx: 'pigeon' },
+    { kind: 'foule', news: 'Alloco gratuit au café !', sfx: 'ding', x: 38.4, z: 17, n: 8, r: 1.6, run: 0.5, anims: ['cheer', 'talk', 'laugh'], dur: [7, 12] },
+    { kind: 'foule', news: 'Photo de groupe devant l’éléphant !', sfx: 'camera', x: 24, z: 21, n: 7, r: 1.3, anims: ['photo', 'cheer', 'cheer'], dur: [6, 9] },
+    { kind: 'dispute', news: 'Dispute salle Moderne : art ou pas art ?', x: 11.4, z: 20.6, lines: ['Mais c’est de l’ART !', 'C’est de l’alloco, c’est tout !'] },
+  ],
   lines: {
-    npc: ['Hum, c’est profond.', 'Mon petit frère peut faire ça !', 'C’est quel prix ?', 'Chut !', 'Ça, c’est l’art même.', 'Où sont les toilettes ?', 'Vraiment, c’est joli dèh.', 'On dirait mon oncle.', 'Le café est bien ici.', 'J’ai rien compris, mais j’aime.', 'Doucement, on regarde.', 'Tu as vu l’éléphant ?'],
-    curator: 'Le conservateur : « La réserve n’est pas un dortoir ! »',
+    npc: ['Hum, c’est profond.', 'Mon petit frère peut faire ça !', 'C’est quel prix ?', 'Chut !', 'Ça, c’est l’art même.', 'Où sont les toilettes ?', 'Vraiment, c’est joli dèh.', 'On dirait mon oncle.', 'J’ai rien compris, mais j’aime.', 'Tu as vu l’éléphant ?'],
+    curator: 'Le conservateur : « La réserve n’est pas un dortoir ! »', tourGo: ['On avance, s’il vous plaît !', 'Suivez la guide !', 'Par ici, les amis !'], tourTalk: ['Et ici, un chef-d’œuvre.', 'On ne touche pas, hein !', 'L’artiste a mangé avant de peindre.'],
   },
+  shot: [17.4, 1.7, 21.6, 25, 1.7, 16],
 };

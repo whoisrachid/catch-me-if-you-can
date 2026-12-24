@@ -14,10 +14,10 @@ export interface Session { input(l: Input[]): void; act(a: Action): void; tick(d
 /** Partie sur cet appareil : la même simulation que le serveur, avec des bots. */
 export class LocalSession implements Session {
   private sim: Sim; private acc = 0; paused = false;
-  constructor(private h: Pick<Handlers, 'snap' | 'events' | 'result'>, opt: { name: string; look: number; role: Role | null; players: number } | null) {
+  constructor(private h: Pick<Handlers, 'snap' | 'events' | 'result'>, opt: { name: string; look: number; role: Role | null; players: number; map: string } | null) {
     const seats: Seat[] = opt ? [{ key: 'moi', name: opt.name, bot: false, look: opt.look, role: opt.role ?? undefined }] : [];
     if (opt) BOT_NAMES.filter((n) => n !== opt.name).slice(0, opt.players - 1).forEach((name, i) => seats.push({ key: 'bot' + i, name, bot: true, look: Math.floor(Math.random() * GUIDE_LOOK) }));
-    this.sim = new Sim(MAPS.musee, seats, Math.floor(Math.random() * 2 ** 31), !opt);
+    this.sim = new Sim(MAPS[opt?.map ?? 'musee'], seats, Math.floor(Math.random() * 2 ** 31), !opt);
   }
   input(l: Input[]) { this.sim.input('moi', l); }
   act(a: Action) { this.sim.act('moi', a); }

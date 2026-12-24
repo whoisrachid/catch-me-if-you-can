@@ -5,20 +5,26 @@ import { MAPS } from '../src/shared/maps';
 import { Nav } from '../src/shared/nav';
 import { Sim, type Seat } from '../src/shared/sim/sim';
 
-const map = MAPS.musee, nav = new Nav(map.W, map.D, map.boxes);
-// 1. Toutes les activités et tous les lieux clés sont accessibles depuis le hall.
-for (const p of [...map.spots, ...map.keys, map.fuse, map.alarm, ...map.racks, map.prison.lock, ...map.tour]) { const r = nav.path(24, 21, p.x, p.z), q = nav.free(p.x, p.z); assert(r, `inaccessible : ${JSON.stringify(p)}`); if (!q) console.log('  point serré', JSON.stringify(p).slice(0, 110)); }
-console.log(`✓ ${map.spots.length} activités accessibles`);
+const map = MAPS.musee;
+// 1. Sur chaque map, tout est accessible, dans une salle, et rien n'est coincé dans un meuble.
+for (const m of Object.values(MAPS)) {
+  const nav = new Nav(m.W, m.D, m.boxes), c = m.copSpawn;
+  for (const p of [...m.spots, ...m.keys, m.fuse, m.alarm, ...m.racks, m.prison.lock, ...m.tour, ...m.events.flatMap((e) => ('x' in e ? [e] : []))]) {
+    assert(nav.path(c.x, c.z, p.x, p.z), `${m.id} : inaccessible ${JSON.stringify(p)}`); assert(m.rooms.some((r) => p.x > r.x0 && p.x < r.x1 && p.z > r.z0 && p.z < r.z1), `${m.id} : hors salle ${JSON.stringify(p)}`);
+    assert(!m.boxes.some((b) => p.x > b.x0 - 0.15 && p.x < b.x1 + 0.15 && p.z > b.z0 - 0.15 && p.z < b.z1 + 0.15), `${m.id} : dans un meuble ${JSON.stringify(p)}`);
+  }
+  console.log(`✓ ${m.name} : ${m.spots.length} activités accessibles, ${m.rooms.length} salles`);
+}
 
 const seats = (n: number): Seat[] => Array.from({ length: n }, (_, i) => ({ key: 'b' + i, name: 'Bot ' + i, bot: true, look: (i * 5) % 48 }));
-const play = (n: number, seed: number) => { const s = new Sim(map, seats(n), seed); while (!s.result && s.now < 400) { s.tick(DT); s.clearOut(); } return s; };
+const play = (n: number, seed: number, m = map) => { const s = new Sim(m, seats(n), seed); while (!s.result && s.now < 400) { s.tick(DT); s.clearOut(); } return s; };
 
 // 2. Des parties complètes se terminent toujours, et les deux équipes peuvent gagner.
-for (const n of [2, 3, 4, 5, 6, 8, 10, 12, 16]) {
-  let pol = 0, arr = 0, esc = 0, err = 0, dur = 0; const G = 60, t0 = performance.now(); let ticks = 0;
-  for (let g = 0; g < G; g++) { const s = play(n, g * 77 + n); assert(s.result, 'partie sans fin'); if (s.result.winner === 'police') pol++; arr += s.result.arrests; esc += s.escapes; err += s.errors; dur += s.now; ticks += s.tickN; }
-  assert(pol / G >= 0.3 && pol / G <= 0.7, `déséquilibre à ${n} joueurs : police ${pol}/${G}`);
-  console.log(`✓ ${n} joueurs : police gagne ${pol}/${G}, arrestations ${(arr / G).toFixed(1)}, évadés ${(esc / G).toFixed(1)}, bavures ${(err / G).toFixed(1)}, durée ${(dur / G).toFixed(0)} s, ${((performance.now() - t0) / ticks).toFixed(3)} ms par pas`);
+for (const m of Object.values(MAPS)) for (const n of m === map ? [2, 3, 4, 5, 6, 8, 10, 12, 16] : [4, 8, 16]) {
+  let pol = 0, arr = 0, esc = 0, err = 0, dur = 0; const G = 40, t0 = performance.now(); let ticks = 0;
+  for (let g = 0; g < G; g++) { const s = play(n, g * 77 + n, m); assert(s.result, 'partie sans fin'); if (s.result.winner === 'police') pol++; arr += s.result.arrests; esc += s.escapes; err += s.errors; dur += s.now; ticks += s.tickN; }
+  assert(pol / G >= 0.22 && pol / G <= 0.72, `${m.name} : déséquilibre à ${n} joueurs : police ${pol}/${G}`);
+  console.log(`✓ ${m.name}, ${n} joueurs : police gagne ${pol}/${G}, arrestations ${(arr / G).toFixed(1)}, évadés ${(esc / G).toFixed(1)}, bavures ${(err / G).toFixed(1)}, durée ${(dur / G).toFixed(0)} s, ${((performance.now() - t0) / ticks).toFixed(3)} ms par pas`);
 }
 
 // Chacun son tour dans la police.

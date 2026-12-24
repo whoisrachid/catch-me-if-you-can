@@ -2,7 +2,7 @@ import type { Anim, Body, Input, Role } from '../types';
 
 export interface Brain {
   path: [number, number][]; i: number; speed: number; run: boolean; goal: number; until: number; fav: number;
-  mode: 'free' | 'go' | 'act' | 'pause' | 'tour' | 'event' | 'job'; done?: () => void; face?: number;
+  mode: 'free' | 'go' | 'act' | 'pause' | 'tour' | 'event' | 'job' | 'still'; done?: () => void; face?: number;
   // policiers contrôlés par l'ordinateur
   sus: Map<number, number>; target: number; nextCheck: number;
   // faux PNJ contrôlés par l'ordinateur

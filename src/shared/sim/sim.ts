@@ -23,10 +23,10 @@ export class Sim {
   occ: number[]; claim: number[]; checks: Check[] = []; out: Outbox = [];
   cellUntil = 0; cellReady = 0; sealed = false; warned = false; darkUntil = 0; darkReady = 0; alarmUntil = 0; alarmReady = 0; keyAt: number; keyBack = 0; danceUntil = 0;
   clues: string[] = []; nextClue = CFG.mixTime + 22; errors = 0; escapes = 0; events: Events; tour = { i: 0, until: 0, guide: -1 };
-  private open: Box[]; private shut: Box[];
+  private open: Box[]; private shut: Box[]; readonly copRoom: number;
 
   constructor(public map: GameMap, seats: Seat[], seed: number, public demo = false) {
-    this.rng = new Rng(seed); this.open = map.boxes; this.shut = [...map.boxes, map.prison.door];
+    this.rng = new Rng(seed); this.copRoom = this.roomOf(map.copSpawn.x, map.copSpawn.z); this.open = map.boxes; this.shut = [...map.boxes, map.prison.door];
     if (!navCache.has(map.id)) navCache.set(map.id, new Nav(map.W, map.D, map.boxes));
     this.nav = navCache.get(map.id)!;
     this.occ = map.spots.map(() => -1); this.claim = map.spots.map(() => -1);
@@ -40,16 +40,17 @@ export class Sim {
     const order = r.shuffle([...seats]).sort((a, b) => (a.turns ?? 0) - (b.turns ?? 0)); const cops = new Set(order.filter((s) => s.role === 'police'));
     for (const s of order) if (cops.size < nCop && s.role !== 'faux') cops.add(s);
     for (const s of order) if (!cops.size) cops.add(s);
-    const list: { look: number; seat?: Seat }[] = [];
+    const list: { look: number; seat?: Seat; extra?: number }[] = [];
     const faux = seats.filter((s) => !cops.has(s));
     // Chaque faux PNJ a au moins un sosie dans la foule : son look ne suffit jamais à le trahir.
     const npcLooks: number[] = []; for (const f of faux) npcLooks.push(f.look); for (const f of faux) npcLooks.push(f.look);
     npcLooks.length = Math.min(npcLooks.length, CFG.npcCount - 6);
     while (npcLooks.length < CFG.npcCount - 1) npcLooks.push(r.int(PLAYABLE * VARIANTS));
     for (const look of npcLooks) list.push({ look }); list.push({ look: GUIDE_LOOK });
+    this.map.extras.forEach((e, i) => list.push({ look: e.look, extra: i }));
     for (const s of seats) list.push({ look: cops.has(s) ? COP_LOOK + r.int(VARIANTS) : s.look, seat: s });
     // Identifiants mélangés : impossible de deviner qui est un joueur en lisant le réseau.
-    const ids = r.shuffle(list.map((_, i) => i + 1)), free = r.shuffle(this.map.spots.filter((s) => s.room !== this.map.prison.room && s.room !== this.roomOf(this.map.copSpawn.x, this.map.copSpawn.z)).map((s) => s.id));
+    const ids = r.shuffle(list.map((_, i) => i + 1)), free = r.shuffle(this.map.spots.filter((s) => s.room !== this.map.prison.room && s.room !== this.copRoom).map((s) => s.id));
     list.forEach((l, i) => {
       const cop = !!l.seat && cops.has(l.seat), s = this.map.spots[free[i % free.length]];
       const c: Char = {
@@ -65,10 +66,11 @@ export class Sim {
       if (!l.seat || l.seat.bot) c.brain = newBrain(cop ? CFG.mixTime : r.range(0, 5), r.range(1.6, 2.05), r.int(this.map.rooms.length));
       if (l.look === GUIDE_LOOK) { this.tour.guide = c.id; }
       this.chars.push(c); this.byId.set(c.id, c);
+      if (l.extra != null) { const e = this.map.extras[l.extra]; c.b = { x: e.x, y: e.seat ?? 0, z: e.z, vy: 0, yaw: e.yaw }; c.room = this.roomOf(e.x, e.z); c.lastDone = 'Je travaille ici'; c.brain!.mode = 'still'; c.brain!.fav = -100 - l.extra; return; }
       if (!cop && (!l.seat || l.seat.bot) && l.look !== GUIDE_LOOK && r.chance(0.7)) { this.take(c, s); c.spotAt = -1; c.brain!.mode = 'act'; c.brain!.until = r.range(2, s.dur[1]); }
     });
     const g = this.byId.get(this.tour.guide)!; const t0 = this.map.tour[0]; g.b.x = t0.x + 0.9; g.b.z = t0.z + 0.6; g.brain!.mode = 'tour';
-    let k = 0; for (const c of this.chars) if (!c.p && c !== g && k < 4 && c.spot < 0) { c.brain!.mode = 'tour'; c.brain!.fav = -1 - k; k++; }
+    let k = 0; for (const c of this.chars) if (!c.p && c !== g && k < 4 && c.spot < 0 && c.brain!.mode !== 'still') { c.brain!.mode = 'tour'; c.brain!.fav = -1 - k; k++; }
   }
 
   // —— Outils ——
@@ -116,13 +118,14 @@ export class Sim {
   /** Confie un personnage à l'ordinateur (déconnexion), ou le rend au joueur. */
   setBot(key: string, bot: boolean) {
     const c = this.byKey.get(key); if (!c?.p) return; c.p.bot = bot; c.p.queue = [];
-    c.brain = bot ? newBrain(this.now, 1.85, this.rng.int(9)) : null; if (bot && c.spot >= 0) { c.brain!.mode = 'act'; c.brain!.until = this.now + 8; }
+    c.brain = bot ? newBrain(this.now, 1.85, this.rng.int(this.map.rooms.length)) : null; if (bot && c.spot >= 0) { c.brain!.mode = 'act'; c.brain!.until = this.now + 8; }
   }
 
   target(c: Char): Char | null {
+    const fixed = (o: Char) => o.brain?.mode === 'still' && !o.p;
     let best: Char | null = null, bs = 1e9;
     for (const o of this.chars) {
-      if (o === c || o.p?.role === 'police' || o.p?.prisoner) continue; const d = this.dist(c, o); if (d > CFG.reach) continue;
+      if (o === c || o.p?.role === 'police' || o.p?.prisoner || fixed(o)) continue; const d = this.dist(c, o); if (d > CFG.reach) continue;
       const a = Math.cos(Math.atan2(o.b.x - c.b.x, o.b.z - c.b.z) - c.b.yaw), s = d - a * 1.3; if (a > -0.2 && s < bs && this.sees(c, o)) { bs = s; best = o; }
     }
     return best;
@@ -231,9 +234,9 @@ export class Sim {
     } else if (j.kind === 'fuse') { this.blackout(); p.points += 20; } else if (j.kind === 'alarm') {
       this.alarmUntil = this.now + CFG.alarmTime; this.alarmReady = this.now + CFG.alarmCooldown; p.points += 20; const a = this.map.alarm; this.sfx('alarm', a.x, a.z); const room = this.map.rooms[this.roomOf(a.x, a.z)];
       this.emit({ t: 'news', text: `Alarme : ${room.name} !` }); this.events.scare(a.x, a.z, 9);
-    } else { p.outfitAt = this.now + CFG.outfitCooldown; let l = c.look; while (l === c.look) l = this.chars.filter((o) => !o.p && o.look < GUIDE_LOOK)[this.rng.int(CFG.npcCount - 1)]?.look ?? 0; c.look = l; p.susp = Math.max(0, p.susp - 40); for (const k of this.cops) k.brain?.sus.delete(c.id); this.toast(c, 'Nouveau look ! Personne ne te reconnaît.', 'good'); this.sfx('cloth', c.b.x, c.b.z); }
+    } else { p.outfitAt = this.now + CFG.outfitCooldown; let l = c.look; while (l === c.look) l = this.rng.pick(this.chars.filter((o) => !o.p && o.look < GUIDE_LOOK && o.brain?.mode !== 'still')).look; c.look = l; p.susp = Math.max(0, p.susp - 40); for (const k of this.cops) k.brain?.sus.delete(c.id); this.toast(c, 'Nouveau look ! Personne ne te reconnaît.', 'good'); this.sfx('cloth', c.b.x, c.b.z); }
   }
-  blackout() { this.darkUntil = this.now + CFG.blackoutTime; this.darkReady = this.now + CFG.blackoutCooldown; this.sfx('dark', 24, 17); this.emit({ t: 'news', text: 'Panne de courant !' }); }
+  blackout(news = 'Panne de courant !') { this.darkUntil = this.now + CFG.blackoutTime; this.darkReady = this.now + CFG.blackoutCooldown; this.sfx('dark', this.map.W / 2, this.map.D / 2); this.emit({ t: 'news', text: news }); }
 
   // —— Suspicion : ce que la foule remarque ——
   private updateSuspicion(c: Char, dt: number) {
@@ -251,7 +254,7 @@ export class Sim {
   }
   /** Un visiteur montre quelqu'un du doigt. Cela arrive aussi, plus rarement, à de vrais PNJ. */
   accuse(c: Char) {
-    c.alertUntil = this.now + 5; let w: Char | null = null, d = 9; for (const o of this.chars) if (o !== c && !o.p) { const q = this.dist(o, c); if (q < d) { d = q; w = o; } }
+    c.alertUntil = this.now + 5; let w: Char | null = null, d = 9; for (const o of this.chars) if (o !== c && !o.p && o.brain?.mode !== 'still') { const q = this.dist(o, c); if (q < d) { d = q; w = o; } }
     this.sfx('huh', c.b.x, c.b.z); if (!w) return; this.say(w, this.rng.pick(['Hé ! Il est bizarre, lui !', 'Tu es suspect hein !', 'Y a drap ici !', 'Mais il fait quoi, lui ?']));
     if (w.spot < 0) { w.emote = 'point'; w.emoteUntil = this.now + 2.4; w.b.yaw = Math.atan2(c.b.x - w.b.x, c.b.z - w.b.z); }
   }
@@ -294,28 +297,28 @@ export class Sim {
       const end = this.result; if (end && c.p) { c.anim = c.p.role === end.winner ? 'cheer' : 'sad'; continue; }
       if (this.now < c.frozenUntil) { c.anim = c.spot >= 0 && c.frozenAnim === 'listen' && this.map.spots[c.spot].seat ? 'sit' : c.frozenAnim; continue; }
       if (c.p && this.now < c.p.stunUntil) { c.anim = 'sad'; continue; }
-      c.anim = c.p?.job ? 'pick' : c.spot >= 0 ? this.map.spots[c.spot].anim : c.b.y > 0.05 ? 'jump' : c.moving ? (c.running ? 'run' : 'walk') : c.emote ?? (c.p?.prisoner ? 'sad' : 'idle');
+      c.anim = c.p?.job ? 'pick' : c.spot >= 0 ? this.map.spots[c.spot].anim : c.brain?.mode === 'still' && !c.p ? (c.emote ?? 'idle') : c.b.y > 0.05 ? 'jump' : c.moving ? (c.running ? 'run' : 'walk') : c.emote ?? (c.p?.prisoner ? 'sad' : 'idle');
     }
   }
 
   /** Un témoin aide la police : une salle ou une allure, jamais un nom. Chaque look a des sosies dans la foule. */
   private updateClues() {
     if (this.now < this.nextClue) return; const free = this.faux.filter((c) => !c.p!.prisoner);
-    this.nextClue = this.now + (this.sealed ? CFG.clueEveryLast : CFG.clueEvery) * clueGap(this.faux.length, this.cops.length);  if (!free.length) return; const c = this.rng.pick(free), byRoom = this.rng.chance(0.5);
-    const text = byRoom ? `Un Caméléon était ${this.map.rooms[c.room].at}` : `Un Caméléon a l’allure : ${ARCHETYPES[c.look >> 2].name.toLowerCase()}`;
+    this.nextClue = this.now + (this.sealed ? CFG.clueEveryLast : CFG.clueEvery) * clueGap(this.faux.length, this.cops.length) / this.map.help;  if (!free.length) return; const c = this.rng.pick(free), crowd = this.chars.filter((o) => o.room === c.room).length, both = crowd > 12, byRoom = both || (this.rng.chance(0.5) && crowd <= 7), byLook = both || !byRoom; // salle bondée : le témoin précise aussi l'allure
+    const at = this.map.rooms[c.room].at, who = ARCHETYPES[c.look >> 2].name.toLowerCase(), text = both ? `Un Caméléon était ${at}, allure : ${who}` : byRoom ? `Un Caméléon était ${at}` : `Un Caméléon a l’allure : ${who}`;
     this.clues = [text, ...this.clues].slice(0, 3); this.emit({ t: 'toast', text: `Kpakpato : ${text[0].toLowerCase() + text.slice(1)}.`, tone: 'info' }, null, 'police');
-    for (const k of this.cops) if (k.brain) for (const o of this.chars) if (!o.p?.prisoner && o.p?.role !== 'police' && (byRoom ? o.room === c.room : o.look >> 2 === c.look >> 2)) k.brain.sus.set(o.id, (k.brain.sus.get(o.id) ?? 0) + 20);
+    for (const k of this.cops) if (k.brain) for (const o of this.chars) if (!o.p?.prisoner && o.p?.role !== 'police' && (o.p || o.brain?.mode !== 'still') && (!byRoom || o.room === c.room) && (!byLook || o.look >> 2 === c.look >> 2)) k.brain.sus.set(o.id, (k.brain.sus.get(o.id) ?? 0) + 20);
   }
 
   private round() {
-    if (this.phase === 'mix') { if (this.now >= this.endAt) { this.phase = 'play'; this.endAt = this.now + CFG.roundTime; this.emit({ t: 'news', text: 'Les Limiers entrent dans le musée !' }); this.sfx('start', 24, 17); } return; }
-    if (!this.warned && this.endAt - this.now < CFG.lastCall + CFG.sealWarning) { this.warned = true; this.emit({ t: 'news', text: `Dans ${CFG.sealWarning} s, la cage sera scellée : dernière chance de s’évader !` }); this.sfx('ding', 40, 4); }
-    if (!this.sealed && this.endAt - this.now < CFG.lastCall) { this.sealed = true; this.emit({ t: 'news', text: 'Dernière ligne droite : la cage est scellée, plus d’évasion !' }); this.sfx('start', 40, 4); }
+    if (this.phase === 'mix') { if (this.now >= this.endAt) { this.phase = 'play'; this.endAt = this.now + CFG.roundTime; this.emit({ t: 'news', text: `Les Limiers entrent ${this.map.into} !` }); this.sfx('start', this.map.W / 2, this.map.D / 2); } return; }
+    if (!this.warned && this.endAt - this.now < CFG.lastCall + CFG.sealWarning) { this.warned = true; this.emit({ t: 'news', text: `Dans ${CFG.sealWarning} s, la cage sera scellée : dernière chance de s’évader !` }); this.sfx('ding', this.map.prison.lock.x, 4); }
+    if (!this.sealed && this.endAt - this.now < CFG.lastCall) { this.sealed = true; this.emit({ t: 'news', text: 'Dernière ligne droite : la cage est scellée, plus d’évasion !' }); this.sfx('start', this.map.prison.lock.x, 4); }
     this.updateClues(); const f = this.faux, freeN = f.filter((c) => !c.p!.prisoner).length, n = this.cops.length;
     const quota = quotaFor(f.length);
     if (!freeN && this.now > this.cellUntil) this.finish('police', 'Tous les Caméléons sont en cage.');
     else if (this.sealed && freeN < quota && this.now > this.cellUntil) this.finish('police', `Moins de la moitié des Caméléons sont libres (${freeN} sur ${f.length}).`);
-    else if (this.errors >= maxErrors(n)) this.finish('faux', 'Trop de gaffes : les Limiers sont renvoyés du musée.');
+    else if (this.errors >= maxErrors(n)) this.finish('faux', `Trop de gaffes : les Limiers sont renvoyés ${this.map.from}.`);
     else if (this.now >= this.endAt) this.finish('faux', freeN > 1 ? `${freeN} Caméléons courent toujours.` : 'Un Caméléon court toujours.');
   }
   private finish(winner: Role, reason: string) {

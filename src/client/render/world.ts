@@ -8,14 +8,14 @@ import type { Profile } from '../core/quality';
 
 /** Construit le décor d'une map à partir de sa description, regroupé en très peu d'objets. */
 export class World {
-  group = new THREE.Group(); private hemi: THREE.HemisphereLight; private sun: THREE.DirectionalLight; private torch: THREE.SpotLight; private glow: THREE.MeshBasicMaterial; private cellDoor: THREE.Object3D; private key: THREE.Object3D; private alarmLight: THREE.PointLight; private artMat: THREE.MeshBasicMaterial | null = null; private dim = 0; private base = 2.15; private spin = 0; private reach = 0.03;
+  group = new THREE.Group(); private hemi: THREE.HemisphereLight; private sun: THREE.DirectionalLight; private torch: THREE.SpotLight; private glow: THREE.MeshBasicMaterial; private cellDoor: THREE.Object3D; private key: THREE.Object3D; private alarmLight: THREE.PointLight; private artMat: THREE.MeshBasicMaterial | null = null; private dim = 0; private back = '#ffe9c9'; private base = 2.15; private spin = 0; private reach = 0.03;
   private rooms: THREE.Group[] = []; readonly seen = new Set<number>(); private blobs: THREE.InstancedMesh | null = null; private blobN = 0; private m4 = new THREE.Matrix4(); private own: THREE.Object3D[] = [];
   constructor(private map: GameMap, private scene: THREE.Scene, q: Profile) {
     Builder.low = q.low;
     const mat = q.simple ? new THREE.MeshLambertMaterial({ vertexColors: true }) : new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.78 }), glow = (this.glow = new THREE.MeshBasicMaterial({ vertexColors: true })), glass = new THREE.MeshLambertMaterial({ vertexColors: true, transparent: true, opacity: 0.22, depthWrite: false }), signs = new THREE.MeshBasicMaterial({ map: signAtlas(map.rooms.map((r) => r.name)), transparent: true });
     const G = this.group, H = map.H, T = 0.18, DH = 3; scene.add(G);
     for (const _ of map.rooms) { const g = new THREE.Group(); this.rooms.push(g); G.add(g); }
-    const at = artAtlas(), am = q.simple ? new THREE.MeshBasicMaterial({ map: at }) : new THREE.MeshStandardMaterial({ map: at, roughness: 0.6, emissive: '#ffffff', emissiveMap: at, emissiveIntensity: 0.16 }); this.artMat = q.simple ? (am as THREE.MeshBasicMaterial) : null;
+    const at = artAtlas(map.artSet), am = q.simple ? new THREE.MeshBasicMaterial({ map: at }) : new THREE.MeshStandardMaterial({ map: at, roughness: 0.6, emissive: '#ffffff', emissiveMap: at, emissiveIntensity: 0.16 }); this.artMat = q.simple ? (am as THREE.MeshBasicMaterial) : null;
     /** Rectangles texturés réunis en un seul objet. */
     const plane = (w: number, h: number, x: number, y: number, z: number, yaw: number, u0: number, v0: number, du: number, dv: number) => { const g = new THREE.PlaneGeometry(w, h), uv = g.attributes.uv; for (let k = 0; k < 4; k++) uv.setXY(k, u0 + uv.getX(k) * du, v0 + uv.getY(k) * dv); return g.applyMatrix4(new THREE.Matrix4().makeRotationY(yaw).setPosition(x, y, z)); };
     // — sols, plafonds, murs, une pièce à la fois
@@ -25,8 +25,8 @@ export class World {
       const ft = floorTexture(r.tile, ...r.floor); const s = r.tile === 'wood' ? 3 : 2; ft.repeat.set(w / s, d / s);
       const f = new THREE.Mesh(new THREE.PlaneGeometry(w, d), q.simple ? new THREE.MeshLambertMaterial({ map: ft }) : new THREE.MeshStandardMaterial({ map: ft, roughness: r.tile === 'plain' ? 0.35 : 0.6 })); f.rotation.x = -Math.PI / 2; f.position.set(cx, 0, cz); f.receiveShadow = true; add(f);
       const b = new Builder(), g = new Builder(), top = new Builder().at(0, 0, 0); b.at(0, 0, 0); g.at(0, 0, 0); const base = new THREE.Color(r.wall), low = '#' + base.clone().lerp(new THREE.Color('#2a1a14'), 0.32).getHexString(), trim = '#fff3dc';
-      top.box(w, 0.1, d, '#fff1d9', cx, H + 0.05, cz); for (let i = 1; i < 4; i++) top.box(w, 0.22, 0.22, '#d9a066', cx, H - 0.1, r.z0 + (d * i) / 4);
-      for (const lx of w > 12 ? [cx - w / 4, cx + w / 4] : [cx]) for (const k of [-1, 1]) g.box(w * 0.26, 0.05, d * 0.17, '#fffbea', lx, H - 0.02, cz + (k * d) / 8);
+      if (!r.sky) top.box(w, 0.1, d, '#fff1d9', cx, H + 0.05, cz); if (!r.sky) for (let i = 1; i < 4; i++) top.box(w, 0.22, 0.22, '#d9a066', cx, H - 0.1, r.z0 + (d * i) / 4);
+      if (!r.sky) for (const lx of w > 12 ? [cx - w / 4, cx + w / 4] : [cx]) for (const k of [-1, 1]) g.box(w * 0.26, 0.05, d * 0.17, '#fffbea', lx, H - 0.02, cz + (k * d) / 8);
       const panel = (vert: boolean, at: number, a: number, e: number, q: number, y0: number, y1: number) => {
         const L = e - a, m = (a + e) / 2, p = at + q * (T / 2), seg = (h0: number, h1: number, c: string, t: number) => { if (h1 <= h0) return; const o = at + (q * t) / 2; if (vert) b.box(t, h1 - h0, L, c, o, (h0 + h1) / 2, m); else b.box(L, h1 - h0, t, c, m, (h0 + h1) / 2, o); }; void p;
         seg(Math.max(y0, 1), y1, r.wall, T); if (y0 < 1) { seg(0, 1, low, T + 0.015); seg(0, 0.16, trim, T + 0.05); seg(0.97, 1.05, trim, T + 0.05); } seg(H - 0.16, H, trim, T + 0.07);
@@ -46,7 +46,7 @@ export class World {
       for (const a of map.arts) if (a.x >= r.x0 && a.x < r.x1 && a.z >= r.z0 && a.z < r.z1) { const i = a.i % (ART_COLS * ART_ROWS), l = Math.floor(i / ART_COLS); ag.push(plane(a.w, a.h, a.x + Math.sin(a.yaw) * 0.03, a.y, a.z + Math.cos(a.yaw) * 0.03, a.yaw, (i % ART_COLS) / ART_COLS, 1 - (l + 1) / ART_ROWS, 1 / ART_COLS, 1 / ART_ROWS)); }
       if (sg.length) add(new THREE.Mesh(mergeGeometries(sg)!, signs)); if (ag.length) add(new THREE.Mesh(mergeGeometries(ag)!, am));
       this.dress(r, b, cx, cz);
-      add(b.mesh(mat)); add(top.mesh(mat, false)); /* le plafond laisse passer le soleil */ add(g.mesh(glow, false)); if (v.parts.length) add(v.mesh(glass, false));
+      add(b.mesh(mat)); if (top.parts.length) add(top.mesh(mat, false)); /* le plafond laisse passer le soleil */ add(g.mesh(glow, false)); if (v.parts.length) add(v.mesh(glass, false));
     }
     // — porte de cellule et clé
     const d = new Builder(), D = map.prison.door, w = D.x1 - D.x0; d.at(0, 0, 0); for (let i = 0; i <= 6; i++) d.cyl(0.035, 0.035, 2.75, '#ffb703', (w * i) / 6, 1.42, 0, undefined, 8); for (const y of [0.1, 1.45, 2.78]) d.box(w, 0.1, 0.09, '#c98612', w / 2, y, 0); d.box(0.24, 0.3, 0.14, '#363c50', w - 0.14, 1.3, 0); this.cellDoor = new THREE.Group(); const dm = d.mesh(mat); dm.updateMatrix(); this.cellDoor.add(dm); this.cellDoor.position.set(D.x0, 0, (D.z0 + D.z1) / 2); this.rooms[map.prison.room].add(this.cellDoor);
@@ -57,7 +57,7 @@ export class World {
     if (!q.shadow) { // ombres rondes : un seul dessin pour tout le monde
       const g = new THREE.CircleGeometry(0.36, 12).rotateX(-Math.PI / 2); this.blobs = new THREE.InstancedMesh(g, new THREE.MeshBasicMaterial({ color: '#2a1408', transparent: true, opacity: 0.3, depthWrite: false }), 64); this.blobs.frustumCulled = false; scene.add(this.blobs); this.own.push(this.blobs);
     }
-    scene.background = new THREE.Color('#ffe9c9'); scene.fog = new THREE.Fog('#ffe9c9', 34, 70);
+    this.back = map.rooms.some((r) => r.sky) ? '#8fd3f7' : '#ffe9c9'; scene.background = new THREE.Color(this.back); scene.fog = new THREE.Fog(this.back, 34, 70);
     G.traverse((o) => { if (o instanceof THREE.Mesh) { o.matrixAutoUpdate = false; o.updateMatrix(); } });
   }
   /** Tapis, cordons et banderoles propres à chaque salle. */
@@ -98,7 +98,7 @@ export class World {
   update(dt: number, f: THREE.Vector3, s: { dark: boolean; cell: boolean; alarm: boolean; dance: boolean; key?: [number, number] }, torchDir: THREE.Vector3 | null) {
     if (this.blobs) { this.blobs.count = this.blobN; this.blobs.instanceMatrix.needsUpdate = true; this.blobN = 0; (this.blobs.material as THREE.MeshBasicMaterial).opacity = 0.3 * (1 - this.dim); }
     this.dim += ((s.dark ? 1 : 0) - this.dim) * (1 - Math.exp(-dt * 7)); this.spin += dt; const l = 1 - this.dim * 0.86;
-    this.hemi.intensity = this.base * l; this.artMat?.color.setScalar(1 - this.dim * 0.75); this.sun.intensity = 2 * (1 - this.dim); this.glow.color.setScalar(1 - this.dim * 0.8); (this.scene.background as THREE.Color).set('#ffe9c9').multiplyScalar(l); this.scene.fog!.color.copy(this.scene.background as THREE.Color);
+    this.hemi.intensity = this.base * l; this.artMat?.color.setScalar(1 - this.dim * 0.75); this.sun.intensity = 2 * (1 - this.dim); this.glow.color.setScalar(1 - this.dim * 0.8); (this.scene.background as THREE.Color).set(this.back).multiplyScalar(l); this.scene.fog!.color.copy(this.scene.background as THREE.Color);
     if (s.dance && !s.dark) this.hemi.color.setHSL((this.spin * 0.7) % 1, 0.75, 0.75); else this.hemi.color.set(s.dark ? '#7f9cff' : '#fff6e6');
     const g = this.reach, x = Math.round(f.x / g) * g, z = Math.round(f.z / g) * g; this.sun.target.position.set(x, 0, z); this.sun.position.set(x + 5, 22, z + 6);
     this.torch.intensity = torchDir ? this.dim * 60 : 0; if (torchDir) { this.torch.position.set(f.x, 1.35, f.z); this.torch.target.position.set(f.x + torchDir.x * 5, 1, f.z + torchDir.z * 5); }

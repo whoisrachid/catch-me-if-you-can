@@ -2,7 +2,7 @@ import { get } from './store';
 
 /** Tous les sons sont synthétisés : aucun fichier à télécharger, aucun droit à payer. */
 class Audio {
-  private c: AudioContext | null = null; private mus!: GainNode; private fx!: GainNode; private noise!: AudioBuffer; private next = 0; private step = 0; mode: 'menu' | 'game' | 'off' = 'menu'; private amb: GainNode | null = null; private lx = 0; private lz = 0; private ry = 0;
+  private c: AudioContext | null = null; private mus!: GainNode; private fx!: GainNode; private noise!: AudioBuffer; private next = 0; private step = 0; mode: 'menu' | 'game' | 'off' = 'menu'; /** ambiance de la map */ mood: 'musee' | 'calme' | 'marche' | 'fete' = 'musee'; private nextAmb = 0; private amb: GainNode | null = null; private lx = 0; private lz = 0; private ry = 0;
   unlock() {
     if (this.c) { void this.c.resume(); return; } const C = window.AudioContext ?? (window as any).webkitAudioContext; if (!C) return; const c = (this.c = new C()); const comp = c.createDynamicsCompressor(); comp.connect(c.destination);
     this.mus = c.createGain(); this.fx = c.createGain(); this.mus.connect(comp); this.fx.connect(comp); this.noise = c.createBuffer(1, c.sampleRate, c.sampleRate); const d = this.noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
@@ -16,8 +16,9 @@ class Audio {
   private hiss(t: number, d: number, v: number, f: number, out: AudioNode = this.fx, type: BiquadFilterType = 'bandpass') { const c = this.c!, s = c.createBufferSource(), b = c.createBiquadFilter(), g = c.createGain(); s.buffer = this.noise; b.type = type; b.frequency.value = f; g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(0.0001, t + d); s.connect(b).connect(g).connect(out); s.start(t, Math.random() * 0.8); s.stop(t + d); }
   /** Musique : balafon pentatonique, basse et percussions, sur un tempo dansant. */
   private music() {
-    const c = this.c; if (!c) return; const S = get().settings, on = this.mode !== 'off'; this.mus.gain.setTargetAtTime(on ? S.music * (this.mode === 'menu' ? 0.55 : 0.2) : 0, c.currentTime, 0.4); this.fx.gain.value = S.sound; this.amb!.gain.setTargetAtTime(this.mode === 'game' ? 0.05 : 0.012, c.currentTime, 1);
-    const dt = 60 / 116 / 4; while (this.next < c.currentTime + 0.15) {
+    const c = this.c; if (!c) return; const S = get().settings, on = this.mode !== 'off'; this.mus.gain.setTargetAtTime(on ? S.music * (this.mode === 'menu' ? 0.55 : { musee: 0.2, calme: 0.09, marche: 0.2, fete: 0.42 }[this.mood]) : 0, c.currentTime, 0.4); this.fx.gain.value = S.sound; this.amb!.gain.setTargetAtTime(this.mode === 'game' ? { musee: 0.05, calme: 0.016, marche: 0.075, fete: 0.08 }[this.mood] : 0.012, c.currentTime, 1);
+    if (this.mode === 'game' && c.currentTime > this.nextAmb) { this.nextAmb = c.currentTime + 1.5 + Math.random() * 5; const t = c.currentTime; if (this.mood === 'marche') this.tone(1760, t, 0.09, 0.035, 'square'); else if (this.mood === 'calme') this.hiss(t, 0.16, 0.05, 3400); else if (this.mood === 'fete' && Math.random() < 0.4) for (let i = 0; i < 7; i++) this.tone(900 + (i % 2) * 260, t + i * 0.07, 0.07, 0.03, 'triangle'); }
+    const dt = 60 / { musee: 116, calme: 92, marche: 112, fete: 126 }[this.mode === 'game' ? this.mood : 'musee'] / 4; while (this.next < c.currentTime + 0.15) {
       const i = this.step++, t = this.next, b = i % 16, bar = (i >> 4) % 8, N = [392, 440, 523.25, 587.33, 659.25, 783.99, 880, 1046.5], root = [98, 98, 130.81, 146.83][bar >> 1]; this.next += dt * (i % 2 ? 0.92 : 1.08);
       if (b % 4 === 0) this.tone(120, t, 0.16, 0.5, 'sine', 45, this.mus); if (b === 4 || b === 12 || (bar % 2 && b === 15)) this.hiss(t, 0.11, 0.22, 1900, this.mus); if (b % 2) this.hiss(t, 0.035, 0.09, 7500, this.mus, 'highpass'); if ([3, 6, 11, 14].includes(b)) this.tone(b % 4 === 3 ? 310 : 225, t, 0.1, 0.14, 'triangle', 170, this.mus);
       if ([0, 3, 6, 8, 11, 14].includes(b)) this.tone(root * (b === 14 ? 1.5 : 1), t, 0.2, 0.3, 'triangle', undefined, this.mus);
