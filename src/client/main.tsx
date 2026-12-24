@@ -1,0 +1,15 @@
+import '@fontsource/lilita-one';
+import '@fontsource-variable/nunito';
+import './style.css';
+import { createRoot } from 'react-dom/client';
+import { Game } from './game';
+import { setGame } from './actions';
+import { App } from './ui/App';
+
+const $ = (i: string) => document.getElementById(i)!;
+async function boot() {
+  try { await Promise.race([document.fonts.load('40px "Lilita One"'), new Promise((r) => setTimeout(r, 2500))]); } catch { /* police de secours */ }
+  try { const g = new Game($('view') as HTMLCanvasElement, $('labels')); setGame(g); if (location.hash === '#debug') (window as any).__g = g; createRoot($('ui')).render(<App />); $('boot').remove(); }
+  catch (e) { console.error(e); $('boot').textContent = 'Ton navigateur ne peut pas afficher la 3D. Essaie avec Chrome, Edge ou Firefox à jour.'; }
+}
+void boot();

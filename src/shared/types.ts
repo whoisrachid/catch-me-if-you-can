@@ -1,0 +1,73 @@
+export type Role = 'faux' | 'police';
+
+export const ANIMS = [
+  'idle', 'walk', 'run', 'jump', 'look', 'read', 'sit', 'sitread', 'eat', 'talk', 'dance', 'wave', 'laugh',
+  'phone', 'panic', 'angry', 'point', 'surprise', 'sleep', 'arrest', 'arrested', 'control', 'cheer', 'photo', 'shop',
+  'sad', 'pick', 'listen',
+] as const;
+export type Anim = (typeof ANIMS)[number];
+export const animId = (a: Anim) => ANIMS.indexOf(a);
+
+export const FLAG = { prisoner: 1, cop: 2, alert: 4, stunned: 8 };
+
+/** Émotes accessibles aux touches 1 à 8. */
+export const EMOTES: { anim: Anim; label: string; dur: number }[] = [
+  { anim: 'dance', label: 'Danser', dur: 9 },
+  { anim: 'talk', label: 'Discuter', dur: 9 },
+  { anim: 'phone', label: 'Téléphoner', dur: 9 },
+  { anim: 'wave', label: 'Saluer', dur: 2.2 },
+  { anim: 'laugh', label: 'Rire', dur: 2.6 },
+  { anim: 'panic', label: 'Paniquer', dur: 3 },
+  { anim: 'point', label: 'Pointer du doigt', dur: 2.4 },
+  { anim: 'angry', label: 'Rouspéter', dur: 2.6 },
+];
+
+export const PHRASES = [
+  'Y a drap !', 'On est ensemble.', "C'est pas moi !", 'Vieux père, pardon !', 'Tu es suspect hein !',
+  'Laisse-moi tranquille.', 'Faut pas gâter mon nom.', 'Wôyô !',
+];
+
+export interface Input { seq: number; mx: number; mz: number; run: boolean; jump: boolean }
+
+/** Actions ponctuelles envoyées par un client. Le serveur les valide toutes. */
+export type Action =
+  | { a: 'use' } // touche E
+  | { a: 'alt' } // touche F
+  | { a: 'emote'; i: number }
+  | { a: 'phrase'; i: number }
+  | { a: 'answer'; i: number };
+
+export interface Body { x: number; y: number; z: number; vy: number; yaw: number }
+
+/** Informations privées : envoyées uniquement au joueur concerné. */
+export interface Me extends Body {
+  id: number; role: Role; seq: number; lock: boolean; prisoner: boolean;
+  susp: number; key: boolean; keyAt?: [number, number];
+  use?: string; alt?: string; useAt?: [number, number, number];
+  q?: { text: string; opts: string[]; left: number };
+  prog?: { label: string; p: number };
+  mates: [number, string][];
+  cool: number; stun: number; camp: number; clues: string[]; frozen: boolean;
+}
+
+export type Phase = 'mix' | 'play' | 'end';
+
+export interface Snap {
+  t: number; ph: Phase; left: number;
+  /** 8 nombres par personnage : id, look, x, y, z, yaw, anim, flags. Rien n'y trahit un faux PNJ. */
+  e: number[];
+  dark: boolean; cell: boolean; alarm: boolean; dance: boolean; alive: number; quota: number; sealed: boolean; pris: string[]; total: number; errs: number; maxErrs: number;
+  cops: [number, string][];
+  me: Me | null;
+}
+export const STRIDE = 8;
+
+export type GameEvent =
+  | { t: 'say'; id: number; text: string }
+  | { t: 'toast'; text: string; tone?: 'good' | 'bad' | 'info' }
+  | { t: 'sfx'; s: string; x: number; z: number }
+  | { t: 'news'; text: string }
+  | { t: 'verdict'; id: number; q: string; answer: string; ok: boolean };
+
+export interface Score { name: string; role: Role; bot: boolean; caught: boolean; arrests: number; errors: number; rescues: number; points: number; you?: boolean }
+export interface Result { winner: Role; reason: string; survivors: number; faux: number; arrests: number; escapes: number; scores: Score[] }

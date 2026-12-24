@@ -1,0 +1,24 @@
+import { useSyncExternalStore } from 'react';
+import type { ChatMsg, Lobby } from '../../shared/protocol';
+import type { GameEvent, Result, Role, Snap } from '../../shared/types';
+
+export type Screen = 'menu' | 'solo' | 'join' | 'lobby' | 'game' | 'look';
+export interface Settings { sens: number; music: number; sound: number; quality: 'basse' | 'moyenne' | 'haute'; invert: boolean }
+export interface Toast { id: number; text: string; tone: 'good' | 'bad' | 'info' | 'news' }
+export interface State {
+  screen: Screen; busy: string | null; error: string | null; name: string; look: number; settings: Settings; lobby: Lobby | null; myId: string; hud: Omit<Snap, 'e'> | null; result: Result | null;
+  toasts: Toast[]; verdict: Extract<GameEvent, { t: 'verdict' }> | null; chat: ChatMsg[]; paused: boolean; board: boolean; panel: 'emotes' | 'phrases' | null; typing: boolean; solo: boolean; soloRole: Role | null; touch: boolean; settingsOpen: boolean; intro: number; offline: boolean; fps: number;
+}
+const read = () => { try { return JSON.parse(localStorage.getItem('woyo') ?? '{}'); } catch { return {}; } };
+const saved = read();
+let s: State = {
+  screen: 'menu', busy: null, error: null, name: typeof saved.name === 'string' ? saved.name : '', look: Number.isInteger(saved.look) && saved.look >= 0 && saved.look < 48 ? saved.look : 0,
+  settings: { sens: 1, music: 0.5, sound: 0.8, quality: 'moyenne', invert: false, ...(saved.settings ?? {}) }, lobby: null, myId: '', hud: null, result: null, toasts: [], verdict: null, chat: [], paused: false, board: false, panel: null, typing: false, solo: false, soloRole: null,
+  touch: matchMedia('(pointer: coarse)').matches, settingsOpen: false, intro: 0, offline: false, fps: 60,
+};
+const subs = new Set<() => void>();
+export const get = () => s;
+export const set = (p: Partial<State>) => { s = { ...s, ...p }; if (p.name !== undefined || p.look !== undefined || p.settings) try { localStorage.setItem('woyo', JSON.stringify({ name: s.name, look: s.look, settings: s.settings })); } catch { /* stockage indisponible : sans gravité */ } subs.forEach((f) => f()); };
+export const useStore = <T,>(f: (s: State) => T): T => useSyncExternalStore((c) => { subs.add(c); return () => subs.delete(c); }, () => f(s));
+let n = 0;
+export const toast = (text: string, tone: Toast['tone'] = 'info', ms = 4200) => { const id = ++n; set({ toasts: [...s.toasts.slice(-3), { id, text, tone }] }); setTimeout(() => set({ toasts: s.toasts.filter((t) => t.id !== id) }), ms); };

@@ -1,0 +1,33 @@
+import { get, set } from './store';
+import { audio } from './audio';
+import type { Action } from '../../shared/types';
+
+/** Clavier, souris et tactile. On lit la position des touches : ZQSD et WASD marchent tous les deux. */
+export class Controls {
+  keys = new Set<string>(); yaw = 0; pitch = 0.18; joy = { x: 0, y: 0 }; touchRun = false; jumpAt = 0; aim = false; private dragging = false; private pausedAt = 0; locked = false; act: (a: Action) => void = () => {};
+  constructor(private el: HTMLElement) {
+    addEventListener('keydown', (e) => this.key(e)); addEventListener('keyup', (e) => { this.keys.delete(e.code); if (e.code === 'Tab') set({ board: false }); }); addEventListener('blur', () => { this.keys.clear(); set({ board: false }); });
+    el.addEventListener('mousedown', (e) => { if (get().screen !== 'game' || get().touch) return; audio.unlock(); if (e.button === 2) this.aim = true; else if (e.button === 0) { this.dragging = true; this.grab(); } });
+    addEventListener('mouseup', (e) => { if (e.button === 2) this.aim = false; else this.dragging = false; }); el.addEventListener('contextmenu', (e) => e.preventDefault());
+    addEventListener('mousemove', (e) => { if (get().screen === 'game' && (this.locked || this.dragging)) this.look(e.movementX, e.movementY); });
+    document.addEventListener('pointerlockchange', () => { const l = document.pointerLockElement === el; if (this.locked && !l && get().screen === 'game' && !get().typing && !get().result && !get().panel && !get().paused) { this.pausedAt = performance.now(); set({ paused: true }); } this.locked = l; });
+  }
+  look(dx: number, dy: number, k = 1) { const s = get().settings, v = 0.0024 * s.sens * k * (this.aim ? 0.5 : 1); this.yaw -= Math.max(-200, Math.min(200, dx)) * v; this.pitch = Math.max(-0.75, Math.min(1.05, this.pitch + dy * v * (s.invert ? -1 : 1))); }
+  /** Capture la souris ; si le navigateur refuse, on tourne la caméra en glissant. */
+  grab() { if (get().touch) return; try { const p = this.el.requestPointerLock() as unknown as Promise<void> | undefined; p?.catch?.(() => {}); } catch { /* glisser pour tourner */ } }
+  release() { if (document.pointerLockElement) document.exitPointerLock(); this.keys.clear(); this.aim = false; }
+  private key(e: KeyboardEvent) {
+    const s = get(); if (s.screen !== 'game' || (e.target as HTMLElement)?.tagName === 'INPUT') return;
+    if (['Tab', 'Space', 'ArrowUp', 'ArrowDown'].includes(e.code)) e.preventDefault(); if (e.repeat) return;
+    if (e.code === 'Escape') { if (performance.now() - this.pausedAt < 300) return; this.pausedAt = performance.now(); this.release(); set({ paused: !s.paused, panel: null, settingsOpen: false }); return; } if (s.paused || s.result) return; this.keys.add(e.code); const n = /^(Digit|Numpad)([1-8])$/.exec(e.code);
+    if (n) { const i = +n[2] - 1; if (s.hud?.me?.q) { if (i < 3) this.act({ a: 'answer', i }); } else if (s.panel === 'phrases') { this.act({ a: 'phrase', i }); set({ panel: null }); } else { this.act({ a: 'emote', i }); set({ panel: null }); } }
+    else if (e.code === 'KeyE') this.act({ a: 'use' }); else if (e.code === 'KeyF') this.act({ a: 'alt' }); else if (e.code === 'Space') this.jumpAt = performance.now(); else if (e.code === 'Tab') set({ board: true });
+    else if (e.code === 'KeyT') set({ panel: s.panel === 'emotes' ? null : 'emotes' }); else if (e.code === 'KeyV') set({ panel: s.panel === 'phrases' ? null : 'phrases' }); else if (e.code === 'Enter' && !s.solo) { this.release(); set({ typing: true }); }
+  }
+  /** Direction voulue dans le monde, selon l'orientation de la caméra. */
+  read() {
+    const s = get(); if (s.paused || s.typing || s.result) return { mx: 0, mz: 0, run: false, jump: false }; const k = this.keys, d = (...c: string[]) => c.some((x) => k.has(x)) ? 1 : 0;
+    const f = d('KeyW', 'ArrowUp') - d('KeyS', 'ArrowDown') - this.joy.y, r = d('KeyD', 'ArrowRight') - d('KeyA', 'ArrowLeft') + this.joy.x, S = Math.sin(this.yaw), C = Math.cos(this.yaw), l = Math.hypot(f, r), n = l > 0.15 ? 1 / l : 0;
+    const jump = performance.now() - this.jumpAt < 120; if (jump) this.jumpAt = 0; return { mx: (S * f - C * r) * n, mz: (C * f + S * r) * n, run: !!d('ShiftLeft', 'ShiftRight') || this.touchRun, jump };
+  }
+}
