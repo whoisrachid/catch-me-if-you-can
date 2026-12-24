@@ -102,12 +102,12 @@ for (const [x, z, y] of [[17.9, 26.2, N], [18.9, 26.2, N], [18, 30.2, S], [19, 3
 prop('rack', 30.4, 24.2, 2, 0.6, 1.6); bench(20.6, 28.3, E); chat(28, 27.6, 3); props.push({ type: 'entrance', x: 24, z: 33.8 });
 // — Poste de sécurité
 prop('screens', 40, 33.3, 5, 0.8, 2.2); prop('desk', 40, 31.4, 3.6, 0.9, 1); prop('lockers', 47.4, 28, 0.8, 4, 2.2); prop('rack', 34.2, 33.2, 2, 0.6, 1.6); bench(34, 25, S); prop('plant', 46.9, 24, 0.7, 0.7, 1.6);
-look(43.6, 31.8, 42, 33.3, 'Regarder les écrans', 'Je demandais mon chemin aux gardiens'); chat(43.4, 27, 2, 0.6); art('e', 48, 31.8, 1.8, 1.4);
+look(43.6, 31.8, 42, 33.3, 'Regarder les écrans', 'Je demandais mon chemin aux Limiers'); chat(43.4, 27, 2, 0.6); art('e', 48, 31.8, 1.8, 1.4);
 
 boxes.push(...([] as Box[]));
 
 export const musee: GameMap = {
-  id: 'musee', name: 'Musée de Wôyô', tagline: 'On touche avec les yeux !', W: 48, D: 34, H,
+  id: 'musee', name: 'Le Grand Musée', tagline: 'On touche avec les yeux !', W: 48, D: 34, H,
   rooms, walls, boxes, doors, spots, props, arts,
   prison: { room: 2, cell, door, lock: { x: 40, z: 4.5, yaw: N }, inside: { x: 40, z: 1.9, yaw: S } },
   copSpawn: { x: 40, z: 27.4, yaw: N },

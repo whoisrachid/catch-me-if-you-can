@@ -13,7 +13,7 @@ export const ARCHETYPES = [
   { key: 'artiste', name: "L'artiste" },
   { key: 'touriste', name: 'Le touriste' },
   { key: 'guide', name: 'La guide' },
-  { key: 'police', name: 'Le policier' },
+  { key: 'police', name: 'Le Limier' },
 ] as const;
 export const VARIANTS = 4;
 export const PLAYABLE = 12; // les 12 premiers archétypes sont jouables

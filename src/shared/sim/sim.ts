@@ -137,7 +137,7 @@ export class Sim {
       const at: [number, number, number] = [t.b.x, 2.05 + t.b.y, t.b.z], camp = p.camp > CFG.campLimit;
       if (camp) return { use: 'Sors de la réserve d’abord', at };
       const grace = (t.p?.graceUntil ?? 0) > this.now;
-      return { use: this.now < p.cool ? `Contrôle dans ${Math.ceil(p.cool - this.now)} s` : t.checkedUntil > this.now ? 'Déjà contrôlé' : 'Contrôler', alt: 'Arrêter', at,
+      return { use: this.now < p.cool ? `Question dans ${Math.ceil(p.cool - this.now)} s` : t.checkedUntil > this.now ? 'Déjà questionné' : 'Questionner', alt: 'Attraper', at,
         run: this.now < p.cool || t.checkedUntil > this.now ? undefined : () => this.startCheck(c, t), runAlt: grace ? () => this.toast(c, 'Il vient de filer, laisse-lui un peu d’avance !') : () => this.startArrest(c, t) };
     }
     if (p.prisoner) return {};
@@ -145,9 +145,9 @@ export class Sim {
     if (c.spot < 0) { const o = this.nearest(c, 3.2); if (o) { out.alt = 'Imiter le voisin'; out.runAlt = () => this.mimic(c, o); } }
     const job = (kind: NonNullable<Player['job']>['kind'], need: number, label: string, q: { x: number; z: number; yaw?: number }) => () => { this.leave(c); c.emote = null; if (q.yaw != null) b.yaw = q.yaw; p.job = { kind, t: 0, need, label }; if (kind === 'pick') this.sfx('pick', q.x, q.z); };
     if (c.spot < 0) {
-      if (near(m.prison.lock, 1.5) && this.prisoners.length && this.now > this.cellUntil) { const at: [number, number, number] = [m.prison.lock.x, 1.4, m.prison.lock.z - 0.6]; if (this.sealed) return { ...out, use: 'Cellule scellée : trop tard !', at }; if (this.now < this.cellReady) return { ...out, use: `Serrure bloquée (${Math.ceil(this.cellReady - this.now)} s)`, at }; const n = (p.hasKey ? CFG.keyTime : CFG.pickTime) * (this.dark ? 0.5 : 1); return { ...out, use: p.hasKey ? 'Ouvrir la cellule avec la clé' : 'Crocheter la cellule (long)', at, run: job('pick', n, p.hasKey ? 'Ouverture…' : 'Crochetage…', m.prison.lock) }; }
+      if (near(m.prison.lock, 1.5) && this.prisoners.length && this.now > this.cellUntil) { const at: [number, number, number] = [m.prison.lock.x, 1.4, m.prison.lock.z - 0.6]; if (this.sealed) return { ...out, use: 'Cage scellée : trop tard !', at }; if (this.now < this.cellReady) return { ...out, use: `Serrure bloquée (${Math.ceil(this.cellReady - this.now)} s)`, at }; const n = (p.hasKey ? CFG.keyTime : CFG.pickTime) * (this.dark ? 0.5 : 1); return { ...out, use: p.hasKey ? 'Ouvrir la cage avec la clé' : 'Crocheter la cage (long)', at, run: job('pick', n, p.hasKey ? 'Ouverture…' : 'Crochetage…', m.prison.lock) }; }
       const k = this.keyAt >= 0 ? m.keys[this.keyAt] : null;
-      if (k && near(k)) return { ...out, use: 'Prendre la clé de la cellule', at: [k.x, 1.1, k.z], run: () => { p.hasKey = true; this.keyAt = -1; this.sfx('key', k.x, k.z); this.toast(c, 'Tu as la clé ! File à la réserve.', 'good'); } };
+      if (k && near(k)) return { ...out, use: 'Prendre la clé de la cage', at: [k.x, 1.1, k.z], run: () => { p.hasKey = true; this.keyAt = -1; this.sfx('key', k.x, k.z); this.toast(c, 'Tu as la clé ! File à la réserve.', 'good'); } };
       if (near(m.fuse, 1.3) && this.now > this.darkReady) return { ...out, use: 'Couper le courant', at: [m.fuse.x + 0.5, 1.6, m.fuse.z], run: job('fuse', 2.5, 'Coupure…', m.fuse) };
       if (near(m.alarm, 1.1) && this.now > this.alarmReady) return { ...out, use: 'Déclencher l’alarme', at: [m.alarm.x, 1.5, m.alarm.z - 0.8], run: job('alarm', 1.4, 'Bricolage…', m.alarm) };
       for (const r of m.racks) if (near(r, 1.3) && this.now > p.outfitAt) return { ...out, use: 'Changer de tenue', at: [r.x, 1.5, r.z], run: job('rack', 2, 'Déguisement…', r) };
@@ -183,7 +183,7 @@ export class Sim {
     this.checks.push({ cop: cop.id, target: t.id, until: this.now + CFG.answerTime, q, opts, right: ri, answer: human ? -1 : ok ? ri : (ri + 1) % 3, revealAt: human ? 1e9 : this.now + r.range(1.6, 4.4) });
     const f = this.now + CFG.answerTime + 0.6; cop.frozenUntil = f; cop.frozenAnim = 'control'; t.frozenUntil = f; t.frozenAnim = 'listen'; t.emote = null;
     cop.b.yaw = Math.atan2(t.b.x - cop.b.x, t.b.z - cop.b.z); if (t.spot < 0) t.b.yaw = cop.b.yaw + Math.PI;
-    this.say(cop, q); this.sfx('check', t.b.x, t.b.z); this.toast(t, 'Contrôle ! Réponds vite et juste.', 'bad');
+    this.say(cop, q); this.sfx('check', t.b.x, t.b.z); this.toast(t, 'Question piège ! Réponds vite et juste.', 'bad');
   }
   private updateChecks() {
     for (const k of [...this.checks]) {
@@ -211,12 +211,12 @@ export class Sim {
         const c = this.map.prison.inside; t.p.prisoner = true; t.p.caught = true; t.p.susp = 0; cop.p!.arrests++; cop.p!.points += 100;
         if (t.p.hasKey) { t.p.hasKey = false; this.keyBack = this.now + 8; }
         t.b.x = c.x + this.rng.range(-2, 2); t.b.z = c.z + this.rng.range(-0.8, 0.8); t.b.yaw = 0; t.frozenUntil = this.now + 0.4; t.frozenAnim = 'sad'; if (t.brain) { t.brain.mode = 'free'; t.brain.path = []; }
-        this.emit({ t: 'news', text: `${t.p.name} est en prison !` }); this.sfx('jail', c.x, c.z); this.toast(cop, 'Bien vu ! C’était un faux PNJ.', 'good');
-        this.toast(t, 'Tu es en cellule. Un complice libre peut venir t’ouvrir.', 'bad'); this.emit({ t: 'toast', text: 'Un complice est tombé. Trouve la clé et ouvre la cellule !', tone: 'info' }, null, 'faux');
+        this.emit({ t: 'news', text: `${t.p.name} est en cage !` }); this.sfx('jail', c.x, c.z); this.toast(cop, 'Bien vu ! C’était un Caméléon.', 'good');
+        this.toast(t, 'Tu es en cage. Un complice libre peut venir t’ouvrir.', 'bad'); this.emit({ t: 'toast', text: 'Un complice est tombé. Trouve la clé et ouvre la cage !', tone: 'info' }, null, 'faux');
       } else {
         this.errors++; cop.p!.errors++; cop.p!.points -= 50; cop.p!.stunUntil = this.now + CFG.badArrestStun; this.endAt -= CFG.badArrestTimePenalty; t.checkedUntil = this.now + 30;
         this.say(t, 'Faut pas gâter mon nom !'); t.emote = 'angry'; t.emoteUntil = this.now + 4; this.sfx('boo', t.b.x, t.b.z);
-        this.emit({ t: 'news', text: `Bavure ! Un vrai visiteur a été arrêté (${this.errors}/${maxErrors(this.cops.length)})` }); this.toast(cop, `C’était un vrai visiteur. Tu t’excuses ${CFG.badArrestStun} s.`, 'bad');
+        this.emit({ t: 'news', text: `Gaffe ! Un vrai visiteur a été attrapé (${this.errors}/${maxErrors(this.cops.length)})` }); this.toast(cop, `C’était un vrai visiteur. Tu t’excuses ${CFG.badArrestStun} s.`, 'bad');
       }
     }
   }
@@ -227,7 +227,7 @@ export class Sim {
     if (j.kind === 'pick') {
       if (!this.prisoners.length || this.now < this.cellReady || this.sealed) return;
       const n = this.prisoners.length; this.cellUntil = this.now + CFG.cellOpenTime; this.cellReady = this.cellUntil + CFG.cellCooldown; p.rescues += n; p.points += 80 * n; if (p.hasKey) { p.hasKey = false; this.keyBack = this.now + 25; }
-      this.sfx('unlock', c.b.x, c.b.z); this.emit({ t: 'news', text: 'La cellule est ouverte ! Évasion !' }); for (const q of this.prisoners) this.toast(q, 'La porte est ouverte : cours !', 'good');
+      this.sfx('unlock', c.b.x, c.b.z); this.emit({ t: 'news', text: 'La cage est ouverte ! Évasion !' }); for (const q of this.prisoners) this.toast(q, 'La porte est ouverte : cours !', 'good');
     } else if (j.kind === 'fuse') { this.blackout(); p.points += 20; } else if (j.kind === 'alarm') {
       this.alarmUntil = this.now + CFG.alarmTime; this.alarmReady = this.now + CFG.alarmCooldown; p.points += 20; const a = this.map.alarm; this.sfx('alarm', a.x, a.z); const room = this.map.rooms[this.roomOf(a.x, a.z)];
       this.emit({ t: 'news', text: `Alarme : ${room.name} !` }); this.events.scare(a.x, a.z, 9);
@@ -247,7 +247,7 @@ export class Sim {
     if (this.now < this.danceUntil && this.now > this.danceUntil - 8) d = c.anim === 'dance' ? -6 : 15;
     if (this.phase === 'mix') d = Math.min(d, 0);
     p.susp = Math.max(0, p.susp + d * dt);
-    if (p.susp >= 100) { p.susp = 45; this.accuse(c); this.toast(c, 'La foule t’a remarqué ! Change de coin.', 'bad'); }
+    if (p.susp >= 100) { p.susp = 45; this.accuse(c); this.toast(c, 'Y a drap ! Les visiteurs t’ont remarqué, change de coin.', 'bad'); }
   }
   /** Un visiteur montre quelqu'un du doigt. Cela arrive aussi, plus rarement, à de vrais PNJ. */
   accuse(c: Char) {
@@ -302,21 +302,21 @@ export class Sim {
   private updateClues() {
     if (this.now < this.nextClue) return; const free = this.faux.filter((c) => !c.p!.prisoner);
     this.nextClue = this.now + (this.sealed ? CFG.clueEveryLast : CFG.clueEvery) * clueGap(this.faux.length, this.cops.length);  if (!free.length) return; const c = this.rng.pick(free), byRoom = this.rng.chance(0.5);
-    const text = byRoom ? `Un faux PNJ était ${this.map.rooms[c.room].at}` : `Un faux PNJ a l’allure : ${ARCHETYPES[c.look >> 2].name.toLowerCase()}`;
-    this.clues = [text, ...this.clues].slice(0, 3); this.emit({ t: 'toast', text: `Témoignage. ${text}.`, tone: 'info' }, null, 'police');
+    const text = byRoom ? `Un Caméléon était ${this.map.rooms[c.room].at}` : `Un Caméléon a l’allure : ${ARCHETYPES[c.look >> 2].name.toLowerCase()}`;
+    this.clues = [text, ...this.clues].slice(0, 3); this.emit({ t: 'toast', text: `Kpakpato : ${text[0].toLowerCase() + text.slice(1)}.`, tone: 'info' }, null, 'police');
     for (const k of this.cops) if (k.brain) for (const o of this.chars) if (!o.p?.prisoner && o.p?.role !== 'police' && (byRoom ? o.room === c.room : o.look >> 2 === c.look >> 2)) k.brain.sus.set(o.id, (k.brain.sus.get(o.id) ?? 0) + 20);
   }
 
   private round() {
-    if (this.phase === 'mix') { if (this.now >= this.endAt) { this.phase = 'play'; this.endAt = this.now + CFG.roundTime; this.emit({ t: 'news', text: 'Les policiers entrent dans le musée !' }); this.sfx('start', 24, 17); } return; }
-    if (!this.warned && this.endAt - this.now < CFG.lastCall + CFG.sealWarning) { this.warned = true; this.emit({ t: 'news', text: `Dans ${CFG.sealWarning} s, la prison sera scellée : dernière chance de s’évader !` }); this.sfx('ding', 40, 4); }
-    if (!this.sealed && this.endAt - this.now < CFG.lastCall) { this.sealed = true; this.emit({ t: 'news', text: 'Dernière ligne droite : la prison est scellée, plus d’évasion !' }); this.sfx('start', 40, 4); }
+    if (this.phase === 'mix') { if (this.now >= this.endAt) { this.phase = 'play'; this.endAt = this.now + CFG.roundTime; this.emit({ t: 'news', text: 'Les Limiers entrent dans le musée !' }); this.sfx('start', 24, 17); } return; }
+    if (!this.warned && this.endAt - this.now < CFG.lastCall + CFG.sealWarning) { this.warned = true; this.emit({ t: 'news', text: `Dans ${CFG.sealWarning} s, la cage sera scellée : dernière chance de s’évader !` }); this.sfx('ding', 40, 4); }
+    if (!this.sealed && this.endAt - this.now < CFG.lastCall) { this.sealed = true; this.emit({ t: 'news', text: 'Dernière ligne droite : la cage est scellée, plus d’évasion !' }); this.sfx('start', 40, 4); }
     this.updateClues(); const f = this.faux, freeN = f.filter((c) => !c.p!.prisoner).length, n = this.cops.length;
     const quota = quotaFor(f.length);
-    if (!freeN && this.now > this.cellUntil) this.finish('police', 'Tous les faux PNJ sont en cellule.');
-    else if (this.sealed && freeN < quota && this.now > this.cellUntil) this.finish('police', `Moins de la moitié des faux PNJ sont libres (${freeN} sur ${f.length}).`);
-    else if (this.errors >= maxErrors(n)) this.finish('faux', 'Trop de bavures : la police est renvoyée du musée.');
-    else if (this.now >= this.endAt) this.finish('faux', freeN > 1 ? `${freeN} faux PNJ courent toujours.` : 'Un faux PNJ court toujours.');
+    if (!freeN && this.now > this.cellUntil) this.finish('police', 'Tous les Caméléons sont en cage.');
+    else if (this.sealed && freeN < quota && this.now > this.cellUntil) this.finish('police', `Moins de la moitié des Caméléons sont libres (${freeN} sur ${f.length}).`);
+    else if (this.errors >= maxErrors(n)) this.finish('faux', 'Trop de gaffes : les Limiers sont renvoyés du musée.');
+    else if (this.now >= this.endAt) this.finish('faux', freeN > 1 ? `${freeN} Caméléons courent toujours.` : 'Un Caméléon court toujours.');
   }
   private finish(winner: Role, reason: string) {
     this.phase = 'end'; this.endAt = this.now; const f = this.faux; this.checks = [];

@@ -1,6 +1,6 @@
 services:
   - type: web
-    name: woyo
+    name: catch-me-if-you-can
     runtime: node
     plan: free
     region: frankfurt

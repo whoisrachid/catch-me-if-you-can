@@ -1,4 +1,4 @@
-# WÔYÔ, le jeu du faux PNJ
+# Catch Me if you can
 
 Jeu multijoueur 3D dans le navigateur. Prototype : une map (le musée), jusqu'à 16 joueurs, bots inclus.
 

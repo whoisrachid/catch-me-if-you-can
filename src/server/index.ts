@@ -20,4 +20,4 @@ if (existsSync(web)) app.use(express.static(web, { setHeaders: (r, f) => { if (f
 const server = new Server({ transport: new WebSocketTransport({ server: createServer(app), maxPayload: 8 * 1024 }), greet: false });
 server.define('woyo', WoyoRoom);
 await server.listen(port);
-console.log(`WÔYÔ : serveur prêt sur http://localhost:${port}`);
+console.log(`Catch Me if you can : serveur prêt sur http://localhost:${port}`);
