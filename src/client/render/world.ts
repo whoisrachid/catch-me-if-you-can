@@ -3,7 +3,7 @@ import type { GameMap } from '../../shared/maps/types';
 import { Builder } from './geo';
 import { drawProp } from './props';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { ART_COLS, ART_ROWS, artAtlas, floorTexture, signAtlas } from './textures';
+import { ART_COLS, ART_ROWS, artAtlas, floorTexture, signAtlas, SIGN_H, SIGN_W } from './textures';
 import type { Profile } from '../core/quality';
 
 /** Construit le décor d'une map à partir de sa description, regroupé en très peu d'objets. */
@@ -39,7 +39,7 @@ export class World {
         const c = o.vert ? o.z : o.x, at = o.vert ? o.x : o.z; if (Math.abs(edge - at) > 0.01 || c < (o.vert ? r.z0 : r.x0) || c > (o.vert ? r.z1 : r.x1)) continue; const a = c - o.w / 2, e = c + o.w / 2; panel(o.vert, at, a, e, q, DH, H);
         const t = T + 0.09, fr = (u: number, y: number, l: number, h: number) => (o.vert ? b.box(t, h, l, '#8a4b2a', at + (q * t) / 2, y, u) : b.box(l, h, t, '#8a4b2a', u, y, at + (q * t) / 2)); fr(a + 0.02, DH / 2, 0.16, DH); fr(e - 0.02, DH / 2, 0.16, DH); fr(c, DH, o.w + 0.3, 0.18);
         const other = map.rooms.find((n) => n !== r && (o.vert ? Math.abs(n.x0 - at) < 0.01 || Math.abs(n.x1 - at) < 0.01 : Math.abs(n.z0 - at) < 0.01 || Math.abs(n.z1 - at) < 0.01) && c > (o.vert ? n.z0 : n.x0) && c < (o.vert ? n.z1 : n.x1));
-        if (other) { const off = q * (T + 0.1), n = map.rooms.length, k = map.rooms.indexOf(other); sg.push(plane(2.3, 0.43, o.vert ? at + off : c, 3.55, o.vert ? c : at + off, o.vert ? (q > 0 ? Math.PI / 2 : -Math.PI / 2) : q > 0 ? 0 : Math.PI, 0, 1 - (k + 1) / n, 1, 1 / n)); }
+        if (other) { const off = q * (T + 0.1), n = map.rooms.length, k = map.rooms.indexOf(other); sg.push(plane(SIGN_W, SIGN_H, o.vert ? at + off : c, 3.67, o.vert ? c : at + off, o.vert ? (q > 0 ? Math.PI / 2 : -Math.PI / 2) : q > 0 ? 0 : Math.PI, 0, 1 - (k + 1) / n, 1, 1 / n)); }
       }
       const v = new Builder(); for (const p of map.props) if (p.x >= r.x0 && p.x < r.x1 && p.z >= r.z0 && p.z < r.z1) drawProp(p, b, g, v);
       for (const a of map.arts) if (a.x >= r.x0 && a.x < r.x1 && a.z >= r.z0 && a.z < r.z1) { b.at(a.x, a.y, a.z, a.yaw); for (const q of [1, -1]) { b.box(a.w + 0.24, 0.13, 0.1, '#e0a526', 0, (q * (a.h + 0.1)) / 2, 0.02); b.box(0.13, a.h + 0.24, 0.1, '#e0a526', (q * (a.w + 0.1)) / 2, 0, 0.02); } b.box(0.5, 0.2, 0.03, '#fffdf5', a.w / 2 - 0.1, -a.h / 2 - 0.35, 0); b.box(0.6, 0.07, 0.22, '#3a2a1c', 0, a.h / 2 + 0.26, 0.16); g.at(a.x, a.y, a.z, a.yaw).box(0.5, 0.02, 0.14, '#fff2b8', 0, a.h / 2 + 0.22, 0.17); }
@@ -65,7 +65,7 @@ export class World {
     b.at(0, 0, 0); const rug = (x: number, z: number, w: number, d: number, c: string, e: string) => b.box(w, 0.012, d, e, x, 0.008, z).box(w - 0.35, 0.014, d - 0.35, c, x, 0.011, z).box(w - 0.7, 0.016, d - 0.7, e, x, 0.012, z).box(w - 0.85, 0.018, d - 0.85, c, x, 0.013, z);
     const post = (x: number, z: number) => b.cyl(0.035, 0.035, 0.9, '#f0b429', x, 0.45, z, undefined, 10).cyl(0.14, 0.15, 0.04, '#c98612', x, 0.02, z).ball(0.055, '#f0b429', x, 0.92, z), rope = (x0: number, z0: number, x1: number, z1: number) => { const a = new THREE.Vector3(x0, 0.86, z0), c = new THREE.Vector3((x0 + x1) / 2, 0.42, (z0 + z1) / 2), e = new THREE.Vector3(x1, 0.86, z1); b.add(new THREE.TubeGeometry(new THREE.QuadraticBezierCurve3(a, c, e), 14, 0.034, 7), '#c8243c'); };
     if (r.name === 'Salle des Portraits') { rug(8, 5.4, 6, 4.4, '#8c1f2f', '#f0b429'); }
-    if (r.name === 'Grand Hall') { const c = [[21.4, 14.9], [26.6, 14.9], [26.6, 19.1], [21.4, 19.1]]; c.forEach(([x, z], i) => { post(x, z); const n = c[(i + 1) % 4]; rope(x, z, n[0], n[1]); }); for (let i = 0; i < 5; i++) for (const z of [11.7, 22.3]) b.box(0.9, 1.5, 0.03, ['#e4572e', '#fff', '#1a936f', '#f0b429', '#219ebc'][i], 18 + i * 3, 3.75, z); }
+    if (r.name === 'Grand Hall') { const c = [[21.4, 14.9], [26.6, 14.9], [26.6, 19.1], [21.4, 19.1]]; c.forEach(([x, z], i) => { post(x, z); const n = c[(i + 1) % 4]; rope(x, z, n[0], n[1]); }); for (let i = 0; i < 5; i++) if (i !== 2) for (const z of [11.7, 22.3]) b.box(0.9, 1.5, 0.03, ['#e4572e', '#fff', '#1a936f', '#f0b429', '#219ebc'][i], 18 + i * 3, 3.75, z); }
     if (r.name === 'Bibliothèque') { rug(11.4, 27.7, 7, 7, '#1d4a37', '#e9c46a'); b.ball(0.32, '#219ebc', 15, 1.05, 33.1).ring(0.38, 0.02, '#f0b429', 15, 1.05, 33.1).cyl(0.05, 0.2, 0.7, '#8a5530', 15, 0.36, 33.1); }
     if (r.name === 'Café du musée') { for (let i = 0; i < 14; i++) b.ball(0.09, ['#ffd23f', '#ff8a5c', '#7fe0c3', '#fff'][i % 4], 33 + i * 1.06, 4.05 - Math.sin((i / 13) * Math.PI * 3) ** 2 * 0.25, cz); rug(38.4, 17, 3.2, 3.2, '#1f7a78', '#ffcf5c'); }
     if (r.name === 'Accueil et boutique') { for (let i = 0; i < 12; i++) b.box(0.32, 0.4, 0.02, ['#e4572e', '#ffd23f', '#1a936f', '#fff'][i % 4], 18 + i * 1.1, 4.1, cz + 1); }

@@ -61,6 +61,7 @@ Danse générale et panne partout, puis des événements propres à chaque map :
 - **Personnages** : deux niveaux de détail, préparés un par image pour éviter les saccades.
 - **Éco** : 30 images par seconde, image réduite, ombres rondes, textures quatre fois plus légères.
 - **Réseau** : seules les différences circulent (`src/shared/codec.ts`), environ 0,6 Mo par manche à 16 participants.
+- **Panneaux des salles** : toujours en pleine définition, quel que soit le niveau, car ils servent à se repérer.
 - **Équité** : les règles, la distance de vue et le temps de réponse sont les mêmes à tous les niveaux.
 
 ## Interface

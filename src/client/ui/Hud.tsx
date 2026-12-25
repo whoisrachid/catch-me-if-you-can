@@ -31,7 +31,7 @@ export function Hud() {
       <button type="button" className="score" aria-label="Voir les joueurs" onClick={() => set({ board: true })}><b className={h.left < 30 && h.ph !== 'mix' ? 'hot' : ''}>{clock(h.left)}</b><Pips h={h} /></button>
       <div className="tools">{touch && <><Btn kind="quiet" icon="map" label="Plan" className={plan ? 'on' : ''} onClick={() => set({ plan: !plan })} /><Btn kind="quiet" icon="pause" label="Pause" onClick={() => set({ paused: true })} /></>}</div>
     </div>
-    <div className="under">{touch && plan && !sheet ? <Plan m={m} /> : <Feed text={goal(h, m, touch)} clue={m.clues[0]} />}</div>
+    <div className="under">{touch && plan && !sheet ? <Plan m={m} /> : <Feed text={goal(h, m, touch)} clue={m.clues[0]} place={touch ? roomName(m) : ''} />}</div>
     {typing && touch && <ChatBox />}
     <div className="view">{big && <div className="intro"><Icon i={cop ? 'badge' : 'cam'} s={54} /><b>{cop ? 'Limier' : 'Caméléon'}</b><p>{cop ? 'Trouve ceux qui font semblant' : 'Fais semblant d’être un visiteur'}</p></div>}</div>
     {touch && typing ? null : touch && sheet ? <div className="sheetrow">{m.q ? <Quiz m={m} /> : <Panel />}</div> : <div className="bottom">
@@ -52,11 +52,14 @@ function RoleChip({ m, h }: { m: Me; h: H }) {
 function Pips({ h }: { h: H }) { return <span className="pips" aria-label={`${h.alive} Caméléons libres sur ${h.total}, il en faut ${h.quota}`}>{Array.from({ length: h.total }, (_, i) => <i key={i} className={`${i < h.alive ? 'on' : ''} ${i === h.quota - 1 && h.quota < h.total ? 'goal' : ''}`} />)}</span>; }
 
 /** Un seul message à la fois : l'annonce la plus récente, sinon la consigne quand elle vient de changer. */
-function Feed({ text, clue }: { text: string; clue?: string }) {
+const roomName = (m: Me) => MAPS[get().map].rooms.find((r) => m.x >= r.x0 && m.x < r.x1 && m.z >= r.z0 && m.z < r.z1)?.name ?? '';
+function Feed({ text, clue, place }: { text: string; clue?: string; place: string }) {
   const t = useStore((s) => s.toasts), cop = useStore((s) => s.hud?.me?.role === 'police'), [show, setShow] = useState(true), last = t[t.length - 1];
   useEffect(() => { setShow(true); const k = setTimeout(() => setShow(false), 6500); return () => clearTimeout(k); }, [text]);
+  const [here, setHere] = useState(false); useEffect(() => { setHere(true); const k = setTimeout(() => setHere(false), 2600); return () => clearTimeout(k); }, [place]);
   if (last) return <div key={last.id} className={`msg ${last.tone}`} role="status">{last.text}</div>;
   if (show) return <div className="msg goal">{text}</div>;
+  if (here && place) return <div className="msg place">{place}</div>; // au téléphone, le plan est fermé : on dit où l'on entre
   return cop && clue ? <div className="msg clue">{clue}</div> : null;
 }
 function Quiz({ m }: { m: Me }) { const q = m.q!; return <div className="quiz" role="dialog" aria-label="Question piège"><b>{q.text}</b><i><u style={{ width: `${(q.left / CFG.answerTime) * 100}%` }} /></i><div>{q.opts.map((o, i) => <button type="button" key={o} onClick={() => act({ a: 'answer', i })}><Key k={String(i + 1)} />{o}</button>)}</div></div>; }

@@ -90,7 +90,19 @@ export function floorTexture(tile: string, a: string, b: string) {
   })); t.wrapS = t.wrapT = THREE.RepeatWrapping; return t;
 }
 
-/** Tous les panneaux de salle dans une seule image. */
+/**
+ * Panneaux des salles, noir sur jaune. Ils servent à se repérer : leur image garde toujours sa pleine
+ * définition, même en Éco. Le texte prend toute la place, sur deux lignes si le nom est long.
+ */
+export const SIGN_W = 3.1, SIGN_H = 0.86;
 export function signAtlas(names: string[]) {
-  return tex(canvas(512, 96 * names.length, (c) => names.forEach((text, i) => { const y = i * 96; c.fillStyle = '#1b1b1f'; c.beginPath(); c.roundRect(2, y + 2, 508, 92, 24); c.fill(); c.fillStyle = '#ffc928'; c.font = '44px "Lilita One", sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(text, 256, y + 51, 470); })));
+  const W = 512, H = 142, F = (n: number) => `${n}px "Lilita One", sans-serif`;
+  const t = new THREE.CanvasTexture(canvas(W, H * names.length, (c) => names.forEach((text, i) => {
+    const y = i * H, fit = (l: string[], max: number) => { let n = max; for (c.font = F(n); n > 20 && l.some((x) => c.measureText(x).width > 456); c.font = F(--n)); return n; };
+    c.fillStyle = '#17171c'; c.fillRect(0, y, W, H); c.fillStyle = '#ffc928'; c.beginPath(); c.roundRect(9, y + 9, W - 18, H - 18, 16); c.fill();
+    c.fillStyle = '#17171c'; c.textAlign = 'center'; c.textBaseline = 'middle'; const words = text.split(' '); let lines = [text], n = fit(lines, 96);
+    if (n < 86 && words.length > 1) for (let k = 1; k < words.length; k++) { const two = [words.slice(0, k).join(' '), words.slice(k).join(' ')], m = fit(two, 62); if (m > n || lines.length === 1 ? m >= 40 && m * 1.25 > n : false) { lines = two; n = m; } }
+    c.font = F(n); lines.forEach((l, k) => c.fillText(l, W / 2, y + H / 2 + 3 + (lines.length > 1 ? (k - 0.5) * n * 0.95 : 0)));
+  })));
+  t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
 }
