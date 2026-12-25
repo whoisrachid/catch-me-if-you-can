@@ -1,4 +1,4 @@
-import { M } from '../../shared/manawa/site';
+import { M, MID } from '../../shared/manawa/site';
 import type { Me } from '../../shared/types';
 import { set, useStore, type State } from '../core/store';
 import { ChatBox, Keys, Panel, Speakers, Stick } from './Hud';
@@ -11,7 +11,7 @@ const nameOf = (m: Me, id: number) => m.mates.find((x) => x[0] === id)?.[1] ?? '
 function tip(h: H, m: Me): { text: string; icon: string; hot?: boolean; mine?: boolean } {
   const Z = m.manawa!, free = h.manawa!.chefs.filter((c) => !c).length; if (Z.done) return { text: `Chef servi ! Bassine à ${Z.att} %`, icon: 'plate', mine: true }; if (Z.fed) return { text: Z.att < M.need ? 'Tantie te ressert…' : 'C’est bon, vas-y !', icon: 'plate', mine: true };
   if (Z.zone >= 6 && Z.att < M.need) return { text: Z.zone === 6 ? 'Bassine trop vide : va chez Tantie' : 'Trop vide ! Tantie est au parasol rouge', icon: 'plate', hot: true };
-  return { text: ['Grimpe au chantier !', 'Grimpe au chantier !', 'Par la gauche !', 'Saute les brouettes !', 'Saute sur les planches !', 'Saute sur les planches !', 'Monte au toit !', 'Évite les cibles rouges !', free === 1 ? 'Dernier chef, vite !' : 'Sers un chef maçon !'][Z.zone], icon: Z.zone === 8 ? 'plate' : 'jump', hot: Z.zone === 8 && free === 1 };
+  const L = m.x > MID; return { text: ['Grimpe au chantier !', 'Évite les brouettes !', Math.abs(m.x - MID) < 9 ? 'Gauche ou droite ?' : L ? 'Côté brouettes !' : 'Côté grue !', L ? 'Saute les brouettes !' : 'Évite les cibles rouges !', L ? 'Saute sur les planches !' : 'Passe entre les briques !', L ? 'Saute sur les planches !' : 'Passe entre les briques !', 'Monte au toit !', 'Saute les tuyaux !', free === 1 ? 'Dernier chef, vite !' : 'Sers un chef maçon !'][Z.zone], icon: Z.zone === 8 ? 'plate' : 'jump', hot: Z.zone === 8 && free === 1 };
 }
 export function ManawaHud({ h, m }: { h: H; m: Me }) {
   const touch = useStore((s) => s.touch), panel = useStore((s) => s.panel), typing = useStore((s) => s.typing), solo = useStore((s) => s.solo), toasts = useStore((s) => s.toasts), Z = m.manawa!, g = h.manawa!, free = g.chefs.filter((c) => !c).length, last = toasts[toasts.length - 1], mix = h.ph === 'mix', o = mix ? null : tip(h, m), low = Z.att < M.need;
