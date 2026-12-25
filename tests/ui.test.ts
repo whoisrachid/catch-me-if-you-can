@@ -33,6 +33,15 @@ for (const big of [false, true]) for (const [w, h, touch] of SIZES) {
     await p.waitForTimeout(320); await check(name, '.chip,.score,.tools .btn,.msg,.plan,.chatbox,.do,.prog,.verdict,.quiz,.panel,.stick,.padbtns .btn,.keys,.speak');
     if (process.env.SHOTS && !big) await p.screenshot({ path: `${process.env.SHOTS}/${w}_${name.replace(/\W/g, '')}.png` });
   }
+  // — Boro d'enjaillement —
+  await p.evaluate(() => { const g = (window as any).__g; (window as any).__s.set({ screen: 'solo', boro: true, solo: false }); g.session.paused = false; }); await p.waitForTimeout(120); await check('boro, choix', '.head,.page>footer,.modes button,.borocard,.rules,.page');
+  await p.evaluate(() => (document.querySelector('.page footer .main') as HTMLElement).click()); await p.waitForFunction(() => { const g = (window as any).__g; g.frame(); return !!(window as any).__s.get().hud?.boro; }); await p.evaluate(() => { (window as any).__g.session.paused = true; });
+  const roof = await p.evaluate(() => (window as any).__s.get().hud), T0 = roof.t / 30, R: Record<string, any> = { départ: { ph: 'mix' }, virage: { ev: ['virage', 1] }, 'branche en dansant': { ev: ['branche', -1], b: { dance: true }, susp: 100 }, accroché: { b: { hang: 0.5 } }, tombé: { b: { rank: 12 }, toast: 'Didier B. a fait descendre Clarisse !' }, phrases: { panel: 'phrases' }, voix: { set: { solo: false, mic: 'on', tx: true, talking: [[1, 'Clarisse'], [2, 'Didier B.']] }, ev: ['gaz', 1] }, écrire: { set: { solo: false, typing: true, chat: [{ from: 'Clarisse', text: 'Pousse-le, il danse !', at: Date.now() }] } } };
+  for (const [name, s] of Object.entries(R)) {
+    await p.evaluate(([base, s, t]) => { const { set } = (window as any).__s; (window as any).__g.boroTime = t; set({ hud: { ...base, ph: s.ph ?? 'play', left: s.ph ? 3 : 71, alive: 12, total: 16, boro: { ev: s.ev ? [[1, s.ev[0], t + 0.5, 2, s.ev[1], 20]] : [] }, me: { ...base.me, susp: s.susp ?? 40, boro: { dance: false, hang: -1, used: false, rank: 0, ...s.b } } }, toasts: s.toast ? [{ id: Math.random(), text: s.toast, tone: 'news' }] : [], panel: s.panel ?? null, typing: false, solo: true, mic: 'off', tx: false, talking: [], chat: [], paused: false, board: false, ...s.set }); }, [roof, s, T0] as any);
+    await p.waitForTimeout(250); await check('boro, ' + name, '.chip,.score,.tools .btn,.msg,.chatbox,.do,.panel,.stick,.padbtns .btn,.keys,.speak');
+    if (process.env.SHOTS && !big) await p.screenshot({ path: `${process.env.SHOTS}/${w}_boro_${name.replace(/\W/g, '')}.png` });
+  }
   await p.close();
 }
 await b.close(); await srv.close(); console.log(bad ? `${bad} problèmes` : `✓ ${n} écrans vérifiés, aucun bloc ne se touche`); process.exit(bad ? 1 : 0);

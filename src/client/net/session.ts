@@ -4,6 +4,8 @@ import { DT, SNAP_EVERY } from '../../shared/config';
 import { GUIDE_LOOK } from '../../shared/looks';
 import { MAPS } from '../../shared/maps';
 import { Decoder, packInputs, type Wire } from '../../shared/codec';
+import { BORO } from '../../shared/boro/road';
+import { BoroSim } from '../../shared/boro/sim';
 import { Sim, type Seat } from '../../shared/sim/sim';
 import type { Action, GameEvent, Input, Result, Role, Snap } from '../../shared/types';
 
@@ -13,11 +15,11 @@ export interface Session { input(l: Input[]): void; act(a: Action): void; tick(d
 
 /** Partie sur cet appareil : la même simulation que le serveur, avec des bots. */
 export class LocalSession implements Session {
-  private sim: Sim; private acc = 0; paused = false;
+  private sim: Sim | BoroSim; private acc = 0; paused = false;
   constructor(private h: Pick<Handlers, 'snap' | 'events' | 'result'>, opt: { name: string; look: number; role: Role | null; players: number; map: string } | null) {
     const seats: Seat[] = opt ? [{ key: 'moi', name: opt.name, bot: false, look: opt.look, role: opt.role ?? undefined }] : [];
     if (opt) BOT_NAMES.filter((n) => n !== opt.name).slice(0, opt.players - 1).forEach((name, i) => seats.push({ key: 'bot' + i, name, bot: true, look: Math.floor(Math.random() * GUIDE_LOOK) }));
-    this.sim = new Sim(MAPS[opt?.map ?? 'musee'], seats, Math.floor(Math.random() * 2 ** 31), !opt);
+    const seed = Math.floor(Math.random() * 2 ** 31); this.sim = opt?.map === BORO ? new BoroSim(seats, seed) : new Sim(MAPS[opt?.map ?? 'musee'], seats, seed, !opt);
   }
   input(l: Input[]) { this.sim.input('moi', l); }
   act(a: Action) { this.sim.act('moi', a); }

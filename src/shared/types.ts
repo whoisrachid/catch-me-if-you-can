@@ -1,3 +1,4 @@
+import type { RoadEv } from './boro/road';
 export type Role = 'faux' | 'police';
 
 export const ANIMS = [
@@ -8,7 +9,7 @@ export const ANIMS = [
 export type Anim = (typeof ANIMS)[number];
 export const animId = (a: Anim) => ANIMS.indexOf(a);
 
-export const FLAG = { prisoner: 1, cop: 2, alert: 4, stunned: 8 };
+export const FLAG = { prisoner: 1, cop: 2, alert: 4, stunned: 8, out: 16, hang: 32 };
 
 /** Émotes accessibles aux touches 1 à 8. */
 export const EMOTES: { anim: Anim; label: string; dur: number }[] = [
@@ -37,7 +38,7 @@ export type Action =
   | { a: 'phrase'; i: number }
   | { a: 'answer'; i: number };
 
-export interface Body { x: number; y: number; z: number; vy: number; yaw: number }
+export interface Body { x: number; y: number; z: number; vy: number; yaw: number; /** Boro : élan, et fin de l'étourdissement */ vx?: number; vz?: number; stun?: number }
 
 /** Informations privées : envoyées uniquement au joueur concerné. */
 export interface Me extends Body {
@@ -47,7 +48,9 @@ export interface Me extends Body {
   q?: { text: string; opts: string[]; left: number };
   prog?: { label: string; p: number };
   mates: [number, string][];
-  cool: number; stun: number; camp: number; clues: string[]; frozen: boolean;
+  cool: number; camp: number; clues: string[]; frozen: boolean;
+  /** Boro : danse en cours, remontée (de 0 à 1, -1 si on ne pend pas), prise déjà utilisée, place finale. */
+  boro?: { dance: boolean; hang: number; used: boolean; rank: number };
 }
 
 export type Phase = 'mix' | 'play' | 'end';
@@ -58,6 +61,7 @@ export interface Snap {
   e: number[];
   dark: boolean; cell: boolean; alarm: boolean; dance: boolean; alive: number; quota: number; sealed: boolean; pris: string[]; total: number; errs: number; maxErrs: number;
   cops: [number, string][];
+  /** Boro : ce qui arrive sur la route. */ boro?: { ev: RoadEv[] };
   me: Me | null;
 }
 export const STRIDE = 8;
@@ -70,4 +74,4 @@ export type GameEvent =
   | { t: 'verdict'; id: number; q: string; answer: string; ok: boolean };
 
 export interface Score { name: string; role: Role; bot: boolean; caught: boolean; arrests: number; errors: number; rescues: number; points: number; you?: boolean }
-export interface Result { winner: Role; reason: string; survivors: number; faux: number; arrests: number; escapes: number; scores: Score[] }
+export interface Result { winner: Role; reason: string; survivors: number; faux: number; arrests: number; escapes: number; scores: Score[]; /** Boro : classement, du premier au dernier */ boro?: { winner: number; order: { id: number; name: string; style: number; pushes: number; time: number }[] } }

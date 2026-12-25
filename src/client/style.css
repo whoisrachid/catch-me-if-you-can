@@ -78,3 +78,13 @@ body.lefty .zone.move{left:auto;right:0}body.lefty .zone.aim{right:auto;left:0}b
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 
 .credits{font-size:12px;color:#7a7363;text-align:center}.credits a{color:inherit}
+
+/* — minijeu — */
+.modes{display:grid;grid-template-columns:1fr 1fr;gap:10px}.modes button{display:flex;align-items:center;justify-content:center;gap:9px;min-height:54px;padding:6px 10px;border-radius:15px;background:#ece4d3;color:#5d584c;text-align:left}.modes b{font:400 17px/1.05 "Lilita One",sans-serif}.modes .on{background:var(--k);color:var(--y)}.modes button:disabled{cursor:default}.modes button:disabled:not(.on){opacity:.5}.split .modes{grid-column:1/-1}
+.borocard{width:100%;aspect-ratio:5/2;object-fit:cover;border-radius:15px;display:block;background:#8fd3f7}.rules{display:grid;gap:5px;font-size:15px}.rules li{padding-left:16px;position:relative}.rules li::before{content:"";position:absolute;left:2px;top:8px;width:7px;height:7px;border-radius:50%;background:#ff8a1f}
+.score small{font-size:13px;line-height:1.1}.msg.order{display:flex;align-items:center;gap:10px;font:400 22px/1 "Lilita One",sans-serif;background:var(--y);color:var(--k);padding:8px 18px 8px 12px;animation:none}.msg.order.hot{background:var(--r);color:#fff}.msg.order span{display:block}.big .msg.order{font-size:24px!important}
+.do.climb{background:var(--r);color:#fff;font-size:20px!important;min-height:64px;padding-inline:22px}.climb i{display:block;height:8px;border-radius:8px;background:rgba(0,0,0,.3);overflow:hidden;margin-top:5px}.wait2{opacity:.5}.boro .intro b{font-size:84px;color:var(--y)}
+.boropad .dance{background:var(--g)}.boropad .push{background:var(--r)}.boropad .mega{background:var(--y);color:var(--k);box-shadow:0 0 0 4px rgba(255,201,40,.45)}.boropad .wide{height:52px}.tag.rider{background:rgba(20,20,26,.72)}
+@media(max-height:520px) and (min-width:560px){.body.boro{grid-template-columns:1fr 1fr;column-gap:16px}.body.boro .modes{grid-column:1/-1}.body.boro .borocard{grid-row:span 3;aspect-ratio:16/9}.modes button{min-height:44px}}
+@media(max-height:340px){.boropad .btn{width:46px;height:46px;min-height:46px}.boropad{grid-template-columns:46px 46px;gap:6px}}
+@media(max-width:350px){.boro .chip span{font-size:11px}.boro .chip>.ic{width:18px;height:18px}.boro .chip{gap:4px;padding-inline:5px}.modes button{gap:6px;padding-inline:7px}.modes b{font-size:14px}.modes .ic{width:20px;height:20px}}

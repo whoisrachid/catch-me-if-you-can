@@ -26,3 +26,12 @@ npm test           # règles, parties complètes, puis 16 clients réseau
 `npm run build:solo` produit la version d'essai sans serveur dans `dist/solo`.
 
 La conception est décrite dans `docs/CONCEPTION.md`.
+
+## Minijeu : Boro d'enjaillement
+Tout le monde est sur le toit d'un bus lancé dans la ville. Le dernier à bord gagne ; au terminus (90 s), c'est la meilleure ambiance.
+- Règles et réglages : `src/shared/boro/road.ts` (route, forces, un pas de déplacement) et `src/shared/boro/sim.ts` (joueurs, poussées, bots, classement).
+- Décor : `src/client/render/boro.ts`. Interface : `src/client/ui/BoroHud.tsx`.
+- `npx tsx tests/boro.test.ts` mesure l'équilibre sur des centaines de manches entre bots.
+
+C'est un jeu : dans la vraie vie, monter sur le toit d'un bus tue.
+

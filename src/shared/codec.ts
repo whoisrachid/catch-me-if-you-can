@@ -35,21 +35,21 @@ export class ClientEncoder {
   encode(tick: number, c: CharEncoder, s: Omit<Snap, 'me'>, m: Me | null): Wire {
     const { e: _e, t: _t, ...h } = s, full = this.fresh; this.fresh = false; void _e; void _t;
     const hud = diff(this.hud, { ...h, left: Math.ceil(h.left) } satisfies Hud); let me: object | 0 = 0, body: Uint8Array | 0 = 0;
-    if (m) { const { x, y, z, vy, yaw, seq, ...r } = m; me = diff(this.me, { ...r, cool: Math.ceil(r.cool), stun: Math.ceil(r.stun), camp: Math.round(r.camp * 10) / 10, useAt: r.useAt?.map((v) => Math.round(v * 10) / 10), prog: r.prog && { ...r.prog, p: Math.round(r.prog.p * 30) / 30 }, q: r.q && { ...r.q, left: Math.round(r.q.left * 5) / 5 } }); const f = new Float32Array([x, y, z, vy, yaw]), d = new DataView(new ArrayBuffer(24)); f.forEach((v, i) => d.setFloat32(i * 4, v, true)); d.setUint32(20, seq, true); body = new Uint8Array(d.buffer); const k = String.fromCharCode(...body); if (k === this.b) body = 0; else this.b = k; }
+    if (m) { const { x, y, z, vy, yaw, seq, vx, vz, stun, ...r } = m, roof = vx !== undefined; me = diff(this.me, { ...r, cool: Math.ceil(r.cool), stun: roof ? undefined : Math.ceil(stun ?? 0), camp: Math.round(r.camp * 10) / 10, useAt: r.useAt?.map((v) => Math.round(v * 10) / 10), prog: r.prog && { ...r.prog, p: Math.round(r.prog.p * 30) / 30 }, q: r.q && { ...r.q, left: Math.round(r.q.left * 5) / 5 } }); const f = new Float32Array(roof ? [x, y, z, vy, yaw, vx, vz!, stun!] : [x, y, z, vy, yaw]), d = new DataView(new ArrayBuffer(f.length * 4 + 4)); f.forEach((v, i) => d.setFloat32(i * 4, v, true)); d.setUint32(f.length * 4, seq, true); body = new Uint8Array(d.buffer); const k = String.fromCharCode(...body); if (k === this.b) body = 0; else this.b = k; }
     return [tick, full ? 1 : 0, full ? c.full : c.delta, hud, me, body];
   }
 }
 /** Côté client : reconstitue un instantané complet. */
 export class Decoder {
-  private chars = new Map<number, number[]>(); private hud: Record<string, any> = {}; private me: Record<string, any> | null = null; private body = { x: 0, y: 0, z: 0, vy: 0, yaw: 0, seq: 0 };
+  private chars = new Map<number, number[]>(); private hud: Record<string, any> = {}; private me: Record<string, any> | null = null; private body: Record<string, number> = {};
   decode([t, full, ch, hud, me, body]: Wire): Snap {
     if (full) { this.chars.clear(); this.hud = {}; this.me = null; }
     for (let p = 0; p + REC <= ch.length; p += REC) this.chars.set(ch[p], [ch[p], ch[p + 1], (ch[p + 2] | (ch[p + 3] << 8)) / 100, ch[p + 6] / 100, (ch[p + 4] | (ch[p + 5] << 8)) / 100, (ch[p + 7] / 256) * Math.PI * 2, ch[p + 8], ch[p + 9]]);
     const merge = (o: Record<string, any>, d: object) => { const r = { ...o }; for (const [k, v] of Object.entries(d)) if (v === null) delete r[k]; else r[k] = v; return r; };
     if (hud) this.hud = merge(this.hud, hud); if (me) this.me = merge(this.me ?? {}, me);
-    if (body) { const d = new DataView(body.buffer, body.byteOffset, body.byteLength), f = (i: number) => d.getFloat32(i * 4, true); this.body = { x: f(0), y: f(1), z: f(2), vy: f(3), yaw: f(4), seq: d.getUint32(20, true) }; }
+    if (body) { const d = new DataView(body.buffer, body.byteOffset, body.byteLength), f = (i: number) => d.getFloat32(i * 4, true); this.body = { x: f(0), y: f(1), z: f(2), vy: f(3), yaw: f(4), seq: d.getUint32(body.byteLength - 4, true) }; if (body.byteLength > 24) Object.assign(this.body, { vx: f(5), vz: f(6), stun: f(7) }); }
     const e: number[] = []; for (const c of this.chars.values()) for (const v of c) e.push(v);
-    return { ...(this.hud as Hud), t, e, me: this.me ? ({ ...this.me, ...this.body } as Me) : null };
+    return { ...(this.hud as Hud), t, e, me: this.me ? ({ ...this.me, ...this.body } as unknown as Me) : null };
   }
 }
 

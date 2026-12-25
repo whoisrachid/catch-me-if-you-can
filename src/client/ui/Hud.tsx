@@ -5,6 +5,7 @@ import { EMOTES, PHRASES, type Me } from '../../shared/types';
 import { game, send } from '../actions';
 import { get, set, useStore, type State } from '../core/store';
 import { voice } from '../core/voice';
+import { BoroBoard, BoroHud } from './BoroHud';
 import { Btn, Icon, Key, act, clock } from './kit';
 
 type H = NonNullable<State['hud']>;
@@ -23,7 +24,7 @@ function goal(h: H, m: Me, touch: boolean) {
 
 export function Hud() {
   const h = useStore((s) => s.hud), touch = useStore((s) => s.touch), panel = useStore((s) => s.panel), verdict = useStore((s) => s.verdict), intro = useStore((s) => s.intro), plan = useStore((s) => s.plan), typing = useStore((s) => s.typing), solo = useStore((s) => s.solo);
-  if (!h?.me) return <div className="wait">C’est parti…</div>;
+  if (!h?.me) return <div className="wait">C’est parti…</div>; if (h.boro) return <BoroHud h={h} m={h.me} />;
   const m = h.me, cop = m.role === 'police', big = performance.now() - intro < 3600, sheet = !!m.q || !!panel;
   return <div className={`hud ${cop ? 'cop' : 'cam'}`}>
     <div className="top">
@@ -64,22 +65,22 @@ function Feed({ text, clue, place }: { text: string; clue?: string; place: strin
 }
 function Quiz({ m }: { m: Me }) { const q = m.q!; return <div className="quiz" role="dialog" aria-label="Question piège"><b>{q.text}</b><i><u style={{ width: `${(q.left / CFG.answerTime) * 100}%` }} /></i><div>{q.opts.map((o, i) => <button type="button" key={o} onClick={() => act({ a: 'answer', i })}><Key k={String(i + 1)} />{o}</button>)}</div></div>; }
 
-function Panel() {
+export function Panel() {
   const p = useStore((s) => s.panel), solo = useStore((s) => s.solo), touch = useStore((s) => s.touch), E = p === 'emotes', L = E ? EMOTES.map((e) => e.label) : PHRASES;
   return <div className="panel"><nav><button type="button" className={E ? 'on' : ''} onClick={() => set({ panel: 'emotes' })}>Émotes{!touch && ' (T)'}</button><button type="button" className={E ? '' : 'on'} onClick={() => set({ panel: 'phrases' })}>Phrases{!touch && ' (V)'}</button>{touch && !solo && <button type="button" onClick={() => set({ panel: null, typing: true })}>Écrire</button>}<Btn kind="quiet" icon="close" label="Fermer" onClick={() => set({ panel: null })} /></nav><div>{L.map((t, i) => <button type="button" key={t} onClick={() => { act({ a: E ? 'emote' : 'phrase', i }); set({ panel: null }); }}>{!touch && <Key k={String(i + 1)} />}{E && <Icon i={EMOTES[i].anim} s={22} />}{t}</button>)}</div></div>;
 }
 
 /** Chat d'équipe : les derniers messages s'effacent seuls, le champ n'apparaît que pour écrire. */
-function ChatBox() {
+export function ChatBox() {
   const chat = useStore((s) => s.chat), typing = useStore((s) => s.typing), touch = useStore((s) => s.touch), [t, setT] = useState(''), [, tick] = useState(0), r = useRef<HTMLInputElement>(null);
   useEffect(() => { if (typing) r.current?.focus(); }, [typing]); useEffect(() => { const k = setInterval(() => tick((n) => n + 1), 2000); return () => clearInterval(k); }, []);
   const now = Date.now(), L = chat.filter((m) => typing || now - (m.at ?? 0) < 9000).slice(touch ? -2 : -4), close = () => { set({ typing: false }); game.ctl.grab(); };
   if (!L.length && !typing) return null;
-  return <div className="chatbox">{L.map((m, i) => <p key={i}><b>{m.from}</b> {m.text}</p>)}{typing && <form onSubmit={(e) => { e.preventDefault(); if (t.trim()) send('chat', t); setT(''); close(); }}><input ref={r} id="gamechat" aria-label="Message à ton équipe" value={t} maxLength={120} autoComplete="off" placeholder="Message à ton équipe" onChange={(e) => setT((e.target as HTMLInputElement).value)} onBlur={() => set({ typing: false })} onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); close(); } }} /></form>}</div>;
+  return <div className="chatbox">{L.map((m, i) => <p key={i}><b>{m.from}</b> {m.text}</p>)}{typing && <form onSubmit={(e) => { e.preventDefault(); if (t.trim()) send('chat', t); setT(''); close(); }}><input ref={r} id="gamechat" aria-label="Ton message" value={t} maxLength={120} autoComplete="off" placeholder="Ton message" onChange={(e) => setT((e.target as HTMLInputElement).value)} onBlur={() => set({ typing: false })} onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); close(); } }} /></form>}</div>;
 }
 /** L'aide clavier ne reste que le temps de la mise en place. On la retrouve dans le menu Pause. */
 function Help() { const mix = useStore((s) => s.hud?.ph === 'mix'); return mix ? <Keys /> : null; }
-export const Keys = () => { const solo = useStore((s) => s.solo); return <div className="keys">{([['ZQSD', 'Bouger'], ['Maj', 'Courir'], ['Espace', 'Sauter'], ['E', 'Agir'], ['T', 'Émotes'], ['V', 'Phrases'], ['Tab', 'Joueurs'], ...(solo ? [] : [['Entrée', 'Chat'], ['C', 'Parler']])] as [string, string][]).map(([k, t]) => <span key={k}><Key k={k} />{t}</span>)}</div>; };
+export const Keys = ({ boro }: { boro?: boolean }) => { const solo = useStore((s) => s.solo); return <div className="keys">{([['ZQSD', 'Bouger'], ...(boro ? [] : [['Maj', 'Courir']]), ['Espace', 'Sauter'], ['E', boro ? 'Danser' : 'Agir'], ...(boro ? [['F', 'Pousser']] : []), ['T', 'Émotes'], ['V', 'Phrases'], ['Tab', 'Joueurs'], ...(solo ? [] : [['Entrée', 'Chat'], ['C', 'Parler']])] as [string, string][]).map(([k, t]) => <span key={k}><Key k={k} />{t}</span>)}</div>; };
 
 /** Plan des salles : il montre les lieux et toi, jamais les équipes. */
 function Plan({ m: me }: { m: Me }) {
@@ -88,7 +89,7 @@ function Plan({ m: me }: { m: Me }) {
 }
 
 /** Manette flottante : elle naît là où le pouce se pose. Le reste de l'écran oriente la caméra. */
-function Stick() {
+export function Stick() {
   const ring = useRef<HTMLDivElement>(null), dot = useRef<HTMLElement>(null), o = useRef<{ id: number; x: number; y: number } | null>(null), l = useRef<{ id: number; x: number; y: number } | null>(null), c = game.ctl;
   const rest = () => { o.current = null; c.joy = { x: 0, y: 0 }; if (ring.current) ring.current.style.transform = ''; if (dot.current) dot.current.style.transform = ''; };
   useEffect(() => rest, []);
@@ -98,7 +99,7 @@ function Stick() {
     <div className="stick" ref={ring}><i ref={dot} /></div></>;
 }
 /** Qui parle dans l'équipe. Sur ordinateur, c'est aussi le rappel de la touche pour parler. */
-function Speakers() {
+export function Speakers() {
   const t = useStore((s) => s.talking), mic = useStore((s) => s.mic), tx = useStore((s) => s.tx), touch = useStore((s) => s.touch), show = mic !== 'off' && !touch;
   if (!t.length && !show) return null;
   return <div className="speak">{show && <span className={tx ? 'tx' : ''}><Icon i="mic" s={16} />{mic === 'ask' ? 'Autorise le micro' : 'Toi'}</span>}{t.slice(0, touch ? 2 : 3).map(([id, n]) => <span key={id} className="tx"><Icon i="mic" s={16} />{n}</span>)}</div>;
@@ -115,7 +116,7 @@ function Pad({ cop }: { cop: boolean }) {
 }
 
 export function Board() {
-  const h = useStore((s) => s.hud), touch = useStore((s) => s.touch); if (!h?.me) return null; const m = h.me;
+  const h = useStore((s) => s.hud), touch = useStore((s) => s.touch); if (!h?.me) return null; const m = h.me; if (h.boro) return <BoroBoard h={h} m={m} />;
   return <div className="modal" onClick={() => set({ board: false })}><div className="sheet"><h1>{h.alive} libre{h.alive > 1 ? 's' : ''}, {h.pris.length} en cage</h1><p className="lead">{m.role === 'police' ? `Mets-en ${h.total - h.quota + 1} en cage pour gagner.` : `Il faut ${h.quota} Caméléon${h.quota > 1 ? 's' : ''} libre${h.quota > 1 ? 's' : ''} à la fin.`}</p>
     <dl><dt>Limiers</dt><dd>{h.cops.map(([, n]) => n).join(', ')}</dd>{m.role === 'faux' && <><dt>Tes complices</dt><dd>{m.mates.length ? m.mates.map(([, n]) => n).join(', ') : 'Tu es seul sur ce coup !'}</dd></>}<dt>En cage</dt><dd>{h.pris.length ? h.pris.join(', ') : 'Personne pour l’instant'}</dd>{m.clues.length > 0 && <><dt>Kpakpato</dt><dd>{m.clues.join('. ')}.</dd></>}</dl><VoiceBox />{touch && <Btn kind="main" onClick={() => set({ board: false })}>Fermer</Btn>}</div></div>;
 }
