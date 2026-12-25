@@ -1,6 +1,7 @@
 import type { Game } from './game';
 import { audio } from './core/audio';
 import { voice } from './core/voice';
+import { wide } from './core/view';
 import { get, set, toast, type State } from './core/store';
 import { LocalSession, OnlineSession, type Handlers } from './net/session';
 import type { Action, Role } from '../shared/types';
@@ -18,14 +19,14 @@ const handlers: Handlers = {
   status: (s) => { if (s === 'lost') { set({ offline: true }); } else if (s === 'back') { set({ offline: false }); toast('Connexion rétablie !', 'good'); } else { home(); set({ error: 'La connexion au salon a été perdue.' }); } },
 };
 
-export function startSolo(role: Role | null) { audio.unlock(); const map = get().mini ?? get().settings.map; game.setMap(map); set({ ...fresh, screen: 'game', solo: true, soloRole: role, map, lobby: null }); audio.mode = 'game'; game.attach(new LocalSession(handlers, { name: myName(), look: get().look, role, players: 9, map })); game.ctl.grab(); }
+export function startSolo(role: Role | null) { audio.unlock(); wide(); const map = get().mini ?? get().settings.map; game.setMap(map); set({ ...fresh, screen: 'game', solo: true, soloRole: role, map, lobby: null }); audio.mode = 'game'; game.attach(new LocalSession(handlers, { name: myName(), look: get().look, role, players: 9, map })); game.ctl.grab(); }
 export async function goOnline(how: 'quick' | 'create' | 'join', o: { isPrivate?: boolean; code?: string } = {}) {
-  audio.unlock(); if (get().busy) return; set({ busy: how === 'create' ? 'Création du salon…' : 'Connexion au salon…', error: null });
+  audio.unlock(); wide(); if (get().busy) return; set({ busy: how === 'create' ? 'Création du salon…' : 'Connexion au salon…', error: null });
   try { game.session?.leave(); const s = await OnlineSession.open(how, { name: myName(), look: get().look, ...o, code: o.code?.toUpperCase().trim() }, handlers); game.attach(s); set({ ...fresh, screen: get().lobby?.state === 'game' ? 'game' : 'lobby', solo: false }); }
   catch (e) { console.warn(e); set({ error: how === 'join' ? 'Salon introuvable, complet ou déjà en partie. Vérifie le code.' : 'Le serveur de jeu ne répond pas. Réessaie dans un instant.' }); } finally { set({ busy: null }); }
 }
-export function toLobby() { set({ ...fresh, chat: get().chat, screen: 'lobby' }); game.setMap('musee'); game.clear(); game.ctl.release(); audio.mode = 'menu'; }
-export function home() { voice.end(); game.session?.leave(); game.setMap('musee'); game.attach(null); game.ctl.release(); set({ ...fresh, screen: 'menu', lobby: null, offline: false, solo: false }); audio.mode = 'menu'; }
+export function toLobby() { set({ ...fresh, chat: get().chat, screen: 'lobby' }); game.setMap('boro'); game.clear(); game.ctl.release(); audio.mode = 'menu'; }
+export function home() { voice.end(); game.session?.leave(); game.setMap('boro'); game.attach(null); game.ctl.release(); set({ ...fresh, screen: 'menu', lobby: null, offline: false, solo: false }); audio.mode = 'menu'; }
 export function replay() { if (get().solo) startSolo(get().soloRole); else if (get().lobby?.state === 'game') { set({ result: null, screen: 'lobby', hud: null }); game.clear(); audio.mode = 'menu'; } else toLobby(); }
 export const act = (a: Action) => game.session?.act(a);
 voice.send = (t, d) => game.session?.send(t, d);

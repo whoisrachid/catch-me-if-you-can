@@ -1,4 +1,4 @@
-# Catch Me if you can
+# Ivory Guys
 
 Jeu multijoueur 3D dans le navigateur. Quatre maps, jusqu'à 16 joueurs, bots inclus.
 
@@ -39,3 +39,8 @@ C'est un jeu : dans la vraie vie, monter sur le toit d'un bus tue.
 Un seul plat d'attiéké thon, 60 bouchées, 2 minutes au maximum. Il faut s'arrêter pour manger ; arracher le plat donne une bouchée et un élan. Les 10 dernières comptent double.
 - Règles et réglages : `src/shared/garba/`. Décor : `src/client/render/garba.ts`. Interface : `src/client/ui/GarbaHud.tsx`. Équilibre : `npx tsx tests/garba.test.ts`.
 - La liste des minijeux est dans `src/shared/minis.ts`.
+
+## Écran et son
+- **Paysage** : `src/client/core/view.ts` tourne toute la scène si le téléphone est tenu debout. Mesurer l'écran avec `view`, jamais avec `innerWidth`. Le CSS utilise les classes `flat`, `h340`, `w640`… posées par ce fichier.
+- **HUD commun** : `src/client/ui/hudkit.tsx` (bandeau du haut et boutons ronds).
+- **Musique** : `python3 tools/musique.py` la régénère.

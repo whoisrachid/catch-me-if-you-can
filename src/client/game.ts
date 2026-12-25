@@ -1,7 +1,6 @@
 import * as THREE from 'three';
 import { CFG, DT } from '../shared/config';
 import { rayHit, stepBody, wrap, type Box } from '../shared/collision';
-import { COP_LOOK, VARIANTS } from '../shared/looks';
 import type { GameMap } from '../shared/maps/types';
 import { quantize } from '../shared/codec';
 import { MAPS } from '../shared/maps';
@@ -10,7 +9,8 @@ import { audio } from './core/audio';
 import { Controls } from './core/input';
 import { profile, stepDown, type Profile } from './core/quality';
 import { get, set, toast } from './core/store';
-import { LocalSession, type Session } from './net/session';
+import { onView, view } from './core/view';
+import type { Session } from './net/session';
 import { CharacterView, buildNext, setCharacterDetail } from './render/character';
 import { setTextureScale } from './render/textures';
 import { World } from './render/world';
@@ -20,6 +20,8 @@ import { B, ROOF, forceAt, stepRoof } from '../shared/boro/road';
 import { stepYard } from '../shared/garba/yard';
 import { isMini, type MiniId } from '../shared/minis';
 
+/** La bande de l'accueil, qui danse sur le toit du bus : position, orientation, danse. Le premier, c'est le joueur. */
+const CREW = [0, 9 * 4 + 1, 2 * 4, 3 * 4 + 2, 6 * 4 + 1], PLACE: [number, number, number, Anim[]][] = [[0.9, 5.1, 0.35, ['wave', 'dance', 'cheer']], [-0.9, 5.3, 0.5, ['dance', 'laugh', 'dance']], [0.2, 3.5, 0.3, ['dance', 'dance', 'wave']], [-1.6, 3.3, 0.5, ['cheer', 'dance', 'laugh']], [1.7, 2.9, 0.2, ['dance', 'cheer', 'dance']]];
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 
 interface Frame { t: number; e: Map<number, number[]> }
@@ -28,7 +30,7 @@ interface Bubble { el: HTMLDivElement; until: number }
 
 /** Assemble tout : session, prédiction, interpolation, caméra et affichage. */
 export class Game {
-  ctl: Controls; session: Session | null = null; private demo: LocalSession; private map: GameMap = MAPS.musee; private world!: World | BoroWorld | GarbaWorld; /** heure de la partie telle que la vit le joueur */ boroTime = 0; private mini: MiniId | null = null; private get boro() { return this.mini === 'boro'; } private lean = 0; private road = 0; private roadAt = 0; private jolt = 0; private falls = new Map<number, { x: number; y: number; z: number; vy: number; vx: number }>(); private scene = new THREE.Scene(); private cam = new THREE.PerspectiveCamera(58, 1, 0.08, 90); private gl: THREE.WebGLRenderer;
+  ctl: Controls; session: Session | null = null; private map: GameMap = MAPS.musee; private world!: World | BoroWorld | GarbaWorld; /** heure de la partie telle que la vit le joueur */ boroTime = 0; private mini: MiniId | null = 'boro'; private get boro() { return this.mini === 'boro'; } private lean = 0; private road = 0; private roadAt = 0; private jolt = 0; private falls = new Map<number, { x: number; y: number; z: number; vy: number; vx: number }>(); private scene = new THREE.Scene(); private cam = new THREE.PerspectiveCamera(58, 1, 0.08, 135); private gl: THREE.WebGLRenderer;
   private frames: Frame[] = []; private offset = 0; private actors = new Map<number, Actor>(); private snap: Snap | null = null; private me: Me | null = null;
   private body: Body = { x: 24, y: 0, z: 20, vy: 0, yaw: 0 }; private prev: Body = { ...this.body }; private fix = new THREE.Vector3(); private pending: Input[] = []; private outbox: Input[] = []; private seq = 0; private acc = 0; private wasLock = false;
   private camD = 3.3; private focus = new THREE.Vector3(24, 1.4, 20); private last = performance.now(); private heroes: CharacterView[] = []; private bubbles = new Map<number, Bubble>(); private tags = new Map<number, HTMLDivElement>(); private marker: HTMLDivElement; private open: Box[]; private shut: Box[]; private fpsT = 0; private fpsN = 0; private slow = 0; private ratio = 1; private q: Profile = profile(); private built = ''; private fast = 0; private due = 0; private flick = 0; private moving: Input | null = null; private hudAt = 0;
@@ -37,10 +39,9 @@ export class Game {
     this.gl = new THREE.WebGLRenderer({ canvas, antialias: this.q.aa, powerPreference: this.q.aa ? 'high-performance' : 'default' }); this.gl.toneMapping = THREE.NeutralToneMapping; this.gl.toneMappingExposure = 1; this.gl.shadowMap.enabled = true; this.gl.shadowMap.type = THREE.PCFSoftShadowMap;
     canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); toast('L’appareil manque de mémoire. Ferme d’autres applis puis recharge la page.', 'bad', 9000); });
     this.build(); this.ctl = new Controls(canvas); this.ctl.act = (a) => this.session?.act(a); this.open = this.map.boxes; this.shut = [...this.open, this.map.prison.door];
-    this.demo = this.newDemo(); this.heroes = [new CharacterView(get().look, true), new CharacterView(COP_LOOK + (VARIANTS > 1 ? 1 : 0), true)]; for (const h of this.heroes) this.scene.add(h.group);
-    this.marker = document.createElement('div'); this.marker.className = 'marker'; layer.append(this.marker); this.quality(); addEventListener('resize', () => this.resize()); addEventListener('orientationchange', () => setTimeout(() => this.resize(), 250)); document.addEventListener('visibilitychange', () => { audio.sleep(document.hidden); if (document.hidden && get().screen === 'game' && get().solo && !get().result) set({ paused: true }); }); this.gl.setAnimationLoop(() => this.frame());
+    this.heroes = CREW.map((l, i) => new CharacterView(i ? l : get().look, true)); for (const h of this.heroes) this.scene.add(h.group);
+    this.marker = document.createElement('div'); this.marker.className = 'marker'; layer.append(this.marker); this.quality(); onView(() => this.resize()); document.addEventListener('visibilitychange', () => { audio.sleep(document.hidden); if (document.hidden && get().screen === 'game' && get().solo && !get().result) set({ paused: true }); }); this.gl.setAnimationLoop(() => this.frame());
   }
-  private newDemo() { return new LocalSession({ snap: (s) => { if (!this.session) this.onSnap(s); }, events: (e) => { if (!this.session) this.onEvents(e.filter((x) => x.t === 'say')); }, result: () => {} }, null); }
   /** Change de décor. Rien n'est refait si c'est déjà la bonne map. */
   setMap(id: string) { const m = MAPS[id] ?? MAPS.musee, mini = isMini(id) ? id : null; audio.mood = mini ? 'fete' : m.mood; if (m === this.map && mini === this.mini) return; this.map = m; this.mini = mini; this.cam.far = mini ? 135 : 90; this.open = m.boxes; this.shut = [...m.boxes, m.prison.door]; this.clear(); this.build(); }
   /** Construit le décor au niveau de détail voulu. */
@@ -50,11 +51,11 @@ export class Game {
   }
   quality() { this.q = profile(); this.build(); this.ratio = 1; this.resize(); }
   /** `ratio` réduit l'image quand l'appareil peine ; la surface totale est plafonnée selon le niveau. */
-  private resize() { const w = innerWidth, h = innerHeight, r = Math.min(devicePixelRatio, this.q.dpr, Math.sqrt(this.q.pixels / (w * h))) * this.ratio; this.gl.setPixelRatio(r); this.gl.setSize(w, h, false); this.cam.aspect = w / h; this.cam.updateProjectionMatrix(); }
+  private resize() { const { w, h } = view, r = Math.min(devicePixelRatio, this.q.dpr, Math.sqrt(this.q.pixels / (w * h))) * this.ratio; this.gl.setPixelRatio(r); this.gl.setSize(w, h, false); this.cam.aspect = w / h; this.cam.updateProjectionMatrix(); }
 
   /** Branche une partie (locale ou en ligne), ou revient à la vitrine du menu. */
   where(id: number) { const a = this.actors.get(id); return a ? { x: a.x, z: a.z } : null; }
-  attach(s: Session | null) { this.session = s; this.clear(); if (!s) this.demo = this.newDemo(); }
+  attach(s: Session | null) { this.session = s; this.clear(); }
   clear() { this.falls.clear(); this.boroTime = 0; this.lean = 0; this.frames = []; this.pending = []; this.outbox = []; this.snap = null; this.me = null; this.offset = 0; this.wasLock = false; for (const a of this.actors.values()) a.v.dispose(); this.actors.clear(); for (const b of this.bubbles.values()) b.el.remove(); this.bubbles.clear(); for (const t of this.tags.values()) t.remove(); this.tags.clear(); }
 
   onSnap(s: Snap) {
@@ -65,7 +66,7 @@ export class Game {
       if (this.mini) { let T = t; if (!m.lock) for (const i of this.pending) this.step(b, i.mx, i.mz, i.jump, (T += DT)); this.boroTime = m.lock ? Math.max(this.boroTime, t) : T; } else if (!m.lock) for (const i of this.pending) stepBody(b, i.mx, i.mz, i.run, i.jump, m.role === 'police', DT, s.cell ? this.open : this.shut); const jump = first || Math.hypot(old.x - b.x, old.z - b.z) > 2.5; if (jump) this.fix.set(0, 0, 0); else this.fix.add(old.sub(new THREE.Vector3(b.x, b.y, b.z))); this.body = b; if (jump || m.lock) this.prev = { ...b }; else this.prev = { ...b, x: b.x + dx, y: b.y + dy, z: b.z + dz, yaw: b.yaw + dw };
       if (first) { this.ctl.yaw = m.yaw; this.ctl.pitch = this.mini ? 0.42 : 0.2; set({ intro: performance.now() }); } if (jump) this.focus.set(b.x, 1.4, b.z);
     }
-    const now = performance.now(); if (this.session && (now - this.hudAt > 90 || first)) { this.hudAt = now; const { e: _, ...hud } = s; set({ hud }); }
+    const now = performance.now(); if (this.session && (now - this.hudAt > 90 || first)) { this.hudAt = now; const { e: _, ...hud } = s; set({ hud }); audio.rate = this.mini && s.ph === 'play' && (s.left < 15 || (s.garba && s.garba.left <= 10)) ? 1.07 : 1; }
   }
 
   onEvents(l: GameEvent[]) {
@@ -78,13 +79,13 @@ export class Game {
 
   private place(el: HTMLElement, x: number, y: number, z: number, max: number, hide = true): boolean {
     const p = new THREE.Vector3(x, y, z), d = p.distanceTo(this.cam.position); let ok = d < max; if (ok && hide && !this.mini && rayHit(this.cam.position.x, this.cam.position.z, x, z, this.map.walls, 2) < 1) ok = false; p.project(this.cam); if (p.z > 1 || Math.abs(p.x) > 1.05 || Math.abs(p.y) > 1.1) ok = false;
-    el.style.display = ok ? '' : 'none'; if (ok) { const k = Math.max(0.82, Math.min(1.1, 5 / d)); el.style.transform = `translate(${((p.x + 1) * innerWidth) / 2}px, ${((1 - p.y) * innerHeight) / 2}px) translate(-50%, -100%) scale(${k.toFixed(3)})`; } return ok;
+    el.style.display = ok ? '' : 'none'; if (ok) { const k = Math.max(0.82, Math.min(1.1, 5 / d)); el.style.transform = `translate(${((p.x + 1) * view.w) / 2}px, ${((1 - p.y) * view.h) / 2}px) translate(-50%, -100%) scale(${k.toFixed(3)})`; } return ok;
   }
 
   private frame() {
     const now = performance.now(); if (this.q.fps < 60) { if (now < this.due - 4) return; this.due = Math.max(this.due + 1000 / this.q.fps, now); } this.flick++; const dt = Math.min(0.1, (now - this.last) / 1000); this.last = now; const st = get(), playing = !!this.session && st.screen === 'game';
-    (this.session ?? this.demo).tick(dt); if (playing && this.me) this.predict(dt); buildNext(); this.camera(dt, now, playing); this.world.look(this.cam); this.draw(dt, now, playing); this.labels(now, playing);
-    if (this.world instanceof BoroWorld) { const s = this.snap; this.world.drive(dt, this.roadTime(now), s?.boro?.ev ?? []); this.gl.render(this.scene, this.cam); } else if (this.world instanceof GarbaWorld) { const G = this.snap?.garba, h = G?.plate.by ? this.actors.get(G.plate.by) : null; this.world.drive(dt, this.roadTime(now), G, h ? h.v.group : null, h?.v.anim === 'gobble'); this.gl.render(this.scene, this.cam); } else { const f = playing && this.me ? new THREE.Vector3(this.body.x, 0, this.body.z) : new THREE.Vector3(23, 0, 17); const s = this.snap;
+    this.session?.tick(dt); this.crew(dt, now, playing); if (playing && this.me) this.predict(dt); buildNext(); this.camera(dt, now, playing); this.world.look(this.cam); this.draw(dt, now, playing); this.labels(now, playing);
+    if (this.world instanceof BoroWorld) { const s = this.snap; this.world.drive(dt, playing ? this.roadTime(now) : now / 1000, playing ? s?.boro?.ev ?? [] : []); this.gl.render(this.scene, this.cam); } else if (this.world instanceof GarbaWorld) { const G = this.snap?.garba, h = G?.plate.by ? this.actors.get(G.plate.by) : null; this.world.drive(dt, this.roadTime(now), G, h ? h.v.group : null, h?.v.anim === 'gobble'); this.gl.render(this.scene, this.cam); } else { const f = playing && this.me ? new THREE.Vector3(this.body.x, 0, this.body.z) : new THREE.Vector3(23, 0, 17); const s = this.snap;
     this.world.update(dt, f, { dark: !!s?.dark, cell: !!s?.cell, alarm: !!s?.alarm, dance: !!s?.dance, key: this.me?.keyAt }, playing ? new THREE.Vector3(Math.sin(this.ctl.yaw), 0, Math.cos(this.ctl.yaw)) : null); this.gl.render(this.scene, this.cam); }
     // image trop lente : on réduit d'abord la résolution, puis le niveau de détail ; on remonte si tout va bien
     this.fpsN++; this.fpsT += dt; if (this.fpsT > 1) {
@@ -120,12 +121,15 @@ export class Game {
       if (playing && d < 9 && (anim === 'walk' || anim === 'run' || anim === 'carryrun') && now - o.lastStep > (anim === 'walk' ? 420 : 250)) { o.lastStep = now; audio.play('step', x, z); }
     }
     for (const [id, o] of this.actors) if (now - o.seen > 400) { o.v.dispose(); this.actors.delete(id); }
-    const scr = get().screen, show = !this.session; this.heroes[0].setLook(get().look); this.heroes.forEach((h, i) => { h.group.visible = show && /* vitrine */ (scr === 'look' || scr === 'menu' || scr === 'solo' || scr === 'join') && (i === 0 || scr !== 'look'); if (!h.group.visible) return; const t = (now / 1000) % 11; if (scr === 'look') { h.group.position.set(19.8, 0, 16.6); h.group.rotation.y = -Math.PI / 2 + Math.sin(now / 1600) * 0.9; h.update(dt, t < 3.5 ? 'wave' : t < 7 ? 'dance' : 'cheer', 0); } else { const wide = innerWidth > innerHeight; h.group.position.set(i ? 19.75 : 19.5, 0, wide ? (i ? 18.75 : 17.3) : i ? 17.55 : 16.45); h.group.rotation.y = -Math.PI / 2 + (i ? 0.3 : -0.12); h.update(dt, i ? (t < 6 ? 'angry' : 'point') : t < 4 ? 'wave' : t < 8 ? 'laugh' : 'dance', 0); } });
+  }
+  /** L'équipe de l'accueil. Dans le vestiaire, seul le personnage du joueur reste. */
+  private crew(dt: number, now: number, playing: boolean) {
+    const look = get().screen === 'look'; this.heroes[0].setLook(get().look); this.heroes.forEach((h, i) => { const on = (h.group.visible = !playing && this.boro && (!i || !look)); if (!on) return; const [x, z, yaw, A] = PLACE[i], t = now / 1000 + i * 1.7; h.group.position.set(ROOF.x + x, 0, ROOF.z + z); h.group.rotation.y = look ? yaw + Math.sin(now / 1600) * 0.9 : yaw; h.update(dt, A[Math.floor(t / 3.4) % 3], 0); this.world.blob(ROOF.x + x, 0, ROOF.z + z); });
   }
 
   private camera(dt: number, now: number, playing: boolean) {
     const c = this.cam;
-    if (!playing || !this.me) { const s = get().screen, w = innerWidth > innerHeight, t = now / 1000, look = s === 'look'; const p = look ? new THREE.Vector3(17.2, 1.35, w ? 15.9 : 16.6) : new THREE.Vector3(16.9, 1.5 + Math.sin(t * 0.4) * 0.05, (w ? 17.1 : 17) + Math.sin(t * 0.25) * 0.18), to = look ? new THREE.Vector3(19.8, w ? 0.98 : 0.55, w ? 15.9 : 16.6) : new THREE.Vector3(22, w ? 1.55 : 0.75, w ? 17.0 : 17); c.position.lerp(p, 1 - Math.exp(-dt * 5)); if (c.position.distanceTo(p) > 4) c.position.copy(p); c.fov = w ? 50 : 64; c.updateProjectionMatrix(); c.lookAt(to); return; }
+    if (!playing || !this.me) { const w = view.w > view.h, t = now / 1000, look = get().screen === 'look', p = look ? new THREE.Vector3(ROOF.x + 2.6, 1.25, ROOF.z + 8.6) : new THREE.Vector3(ROOF.x + 5 + Math.sin(t * 0.22) * 0.5, 1.9 + Math.sin(t * 0.37) * 0.12, ROOF.z + 13.4), to = look ? new THREE.Vector3(ROOF.x + (w ? 0.1 : 0.9), w ? 0.72 : 0.2, ROOF.z + (w ? 5.6 : 5.1)) : new THREE.Vector3(ROOF.x - 0.7, w ? -0.55 : -1.6, ROOF.z + 2.6); c.position.lerp(p, 1 - Math.exp(-dt * 5)); if (c.position.distanceTo(p) > 5) c.position.copy(p); c.fov = look ? (w ? 38 : 50) : w ? 44 : 66; c.updateProjectionMatrix(); c.lookAt(to); return; }
     if (this.mini) return this.roofCamera(dt, now);
     const a = this.actors.get(this.me.id); if (a) this.focus.lerp(a.v.group.position.clone().setY(a.v.group.position.y * 0.6 + 1.27), 1 - Math.exp(-dt * 20)); const { yaw, pitch, aim } = this.ctl, F = this.focus, fx = Math.sin(yaw), fz = Math.cos(yaw), side = aim ? 0.55 : 0.38;
     const s0 = rayHit(F.x, F.z, F.x - fz * side, F.z + fx * side, this.map.boxes, 2, 0.14), tx = F.x - fz * side * s0 * 0.95, tz = F.z + fx * side * s0 * 0.95, D = aim ? 1.7 : 3.3, cp = Math.cos(pitch), sp = Math.sin(pitch); let want = D * rayHit(tx, tz, tx - fx * D * cp, tz - fz * D * cp, this.map.boxes, 2, 0.16);
@@ -139,10 +143,10 @@ export class Game {
   private roadTime(now: number) { const want = this.me?.lock || !this.me ? Math.max(0, now / 1000 + this.offset - 0.12) : this.boroTime + this.acc, at = now / 1000; this.road += Math.max(0, at - this.roadAt); this.roadAt = at; const e = want - this.road; this.road = Math.abs(e) > 0.6 ? want : this.road + e * 0.08; return this.road; }
   /** Caméra du toit : plus haute et plus large, elle penche dans les virages. Une fois tombé, elle suit le bus. */
   private roofCamera(dt: number, now: number) {
-    const c = this.cam, m = this.me!, out = !!m.boro?.rank, a = this.actors.get(m.id), ev = this.snap?.boro?.ev ?? [], [fx, fz] = forceAt(ev, this.roadTime(now)), tall = innerHeight > innerWidth; const to = out || !a ? new THREE.Vector3(ROOF.x, 0.6, ROOF.z) : a.v.group.position.clone().setY(Math.max(0, a.v.group.position.y) * 0.5 + 1.1);
-    this.focus.lerp(to, 1 - Math.exp(-dt * (out ? 3 : 14))); const { yaw } = this.ctl, pitch = Math.max(0.02, this.ctl.pitch + (tall ? 0.08 : 0)), F = this.focus, cp = Math.cos(pitch), sp = Math.sin(pitch), fx1 = Math.sin(yaw), fz1 = Math.cos(yaw), D = out ? 11 : tall ? 5.4 : 4.6; this.camD += (D - this.camD) * (1 - Math.exp(-dt * 5));
+    const c = this.cam, m = this.me!, out = !!m.boro?.rank, a = this.actors.get(m.id), ev = this.snap?.boro?.ev ?? [], [fx, fz] = forceAt(ev, this.roadTime(now)), tall = view.h > view.w; const to = out || !a ? new THREE.Vector3(ROOF.x, 0.6, ROOF.z) : a.v.group.position.clone().setY(Math.max(0, a.v.group.position.y) * 0.5 + 1.1);
+    this.focus.lerp(to, 1 - Math.exp(-dt * (out ? 3 : 14))); const { yaw } = this.ctl, pitch = Math.max(0.02, this.ctl.pitch + (tall ? 0.08 : 0)), F = this.focus, cp = Math.cos(pitch), sp = Math.sin(pitch), fx1 = Math.sin(yaw), fz1 = Math.cos(yaw), D = out ? 11 : tall ? 5.4 : 4.9; this.camD += (D - this.camD) * (1 - Math.exp(-dt * 5));
     const soft = calm.matches ? 0 : 1; this.lean += (fx * 0.0026 * soft - this.lean) * (1 - Math.exp(-dt * 5)); this.jolt *= Math.exp(-dt * 7); const j = Math.sin(now / 22) * this.jolt * 0.09 * soft;
-    c.position.set(F.x - fx1 * this.camD * cp, F.y + 0.3 + this.camD * sp + j, F.z - fz1 * this.camD * cp); c.lookAt(F.x + fx1 * 3 * cp, F.y + 0.3 - sp * 3, F.z + fz1 * 3 * cp); c.rotateZ(this.lean * fz1); const fov = (tall ? 66 : 60) + Math.max(-4, Math.min(4, -fz * 0.15 * fz1)) * soft; c.fov += (fov - c.fov) * Math.min(1, dt * 5); c.updateProjectionMatrix(); audio.listen(F.x, F.z, yaw);
+    c.position.set(F.x - fx1 * this.camD * cp, F.y + 0.3 + this.camD * sp + j, F.z - fz1 * this.camD * cp); c.lookAt(F.x + fx1 * 3 * cp, F.y + 0.3 - sp * 3, F.z + fz1 * 3 * cp); c.rotateZ(this.lean * fz1); const fov = (tall ? 66 : 62) + Math.max(-4, Math.min(4, -fz * 0.15 * fz1)) * soft; c.fov += (fov - c.fov) * Math.min(1, dt * 5); c.updateProjectionMatrix(); audio.listen(F.x, F.z, yaw);
   }
 
   private labels(now: number, playing: boolean) {

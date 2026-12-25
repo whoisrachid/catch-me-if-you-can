@@ -1,4 +1,4 @@
-# Catch Me if you can : document de conception
+# Ivory Guys (mode Cache-cache) : document de conception
 
 ## L'idée en une phrase
 Dans un lieu plein de visiteurs, des joueurs se font passer pour des gens ordinaires pendant que des Limiers cherchent celui qui imite mal.

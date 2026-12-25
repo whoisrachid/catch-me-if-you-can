@@ -4,10 +4,12 @@ import { MAPS } from '../../shared/maps';
 import { EMOTES, PHRASES, type Me } from '../../shared/types';
 import { game, send } from '../actions';
 import { get, set, useStore, type State } from '../core/store';
+import { local } from '../core/view';
 import { voice } from '../core/voice';
 import { BoroBoard, BoroHud } from './BoroHud';
 import { GarbaBoard, GarbaHud } from './GarbaHud';
-import { Btn, Icon, Key, act, clock } from './kit';
+import { HudTop, RoundPad } from './hudkit';
+import { Btn, Icon, Key, act } from './kit';
 
 type H = NonNullable<State['hud']>;
 
@@ -28,14 +30,9 @@ export function Hud() {
   if (!h?.me) return <div className="wait">C’est parti…</div>; if (h.boro) return <BoroHud h={h} m={h.me} />; if (h.garba) return <GarbaHud h={h} m={h.me} />;
   const m = h.me, cop = m.role === 'police', big = performance.now() - intro < 3600, sheet = !!m.q || !!panel;
   return <div className={`hud ${cop ? 'cop' : 'cam'}`}>
-    <div className="top">
-      <RoleChip m={m} h={h} />
-      <button type="button" className="score" aria-label="Voir les joueurs" onClick={() => set({ board: true })}><b className={h.left < 30 && h.ph !== 'mix' ? 'hot' : ''}>{clock(h.left)}</b><Pips h={h} /></button>
-      <div className="tools">{touch && <><Btn kind="quiet" icon="map" label="Plan" className={plan ? 'on' : ''} onClick={() => set({ plan: !plan })} /><Btn kind="quiet" icon="pause" label="Pause" onClick={() => set({ paused: true })} /></>}</div>
-    </div>
-    <div className="under">{touch && plan && !sheet ? <Plan m={m} /> : <Feed text={goal(h, m, touch)} clue={m.clues[0]} place={touch ? roomName(m) : ''} />}</div>
+    <HudTop left={h.left} hot={h.left < 30 && h.ph !== 'mix'} count={`${h.alive}/${h.total}`} label="libres" sub={<Pips h={h} />} chip={<RoleChip m={m} h={h} />} tools={touch && <Btn kind="quiet" icon="map" label="Plan" className={plan ? 'on' : ''} onClick={() => set({ plan: !plan })} />}><Feed text={goal(h, m, touch)} clue={m.clues[0]} place={touch ? roomName(m) : ''} /></HudTop>
     {typing && touch && <ChatBox />}
-    <div className="view">{big && <div className="intro"><Icon i={cop ? 'badge' : 'cam'} s={76} /><b>{cop ? 'Limier' : 'Caméléon'}</b><p>{cop ? 'Trouve ceux qui font semblant' : 'Fais semblant d’être un visiteur'}</p></div>}</div>
+    <div className="view">{touch && plan && !sheet && <Plan m={m} />}{big && <div className="intro"><Icon i={cop ? 'badge' : 'cam'} s={76} /><b>{cop ? 'Limier' : 'Caméléon'}</b><p>{cop ? 'Trouve ceux qui font semblant' : 'Fais semblant d’être un visiteur'}</p></div>}</div>
     {touch && typing ? null : touch && sheet ? <div className="sheetrow">{m.q ? <Quiz m={m} /> : <Panel />}</div> : <div className="bottom">
       <div className="left">{!solo && <Speakers />}{touch ? <Stick /> : <>{!solo && <ChatBox />}<Help /></>}</div>
       <div className="slot">{m.q ? <Quiz m={m} /> : m.prog ? <div className="prog"><span>{m.prog.label}</span><i><u style={{ width: `${m.prog.p * 100}%` }} /></i></div> : verdict ? <div className={`verdict ${verdict.ok ? 'ok' : 'ko'}`}><b>{verdict.answer}</b><span>{verdict.ok ? 'Réponse crédible' : 'Réponse louche'}</span></div>
@@ -94,9 +91,9 @@ export function Stick() {
   const ring = useRef<HTMLDivElement>(null), dot = useRef<HTMLElement>(null), o = useRef<{ id: number; x: number; y: number } | null>(null), l = useRef<{ id: number; x: number; y: number } | null>(null), c = game.ctl;
   const rest = () => { o.current = null; c.joy = { x: 0, y: 0 }; if (ring.current) ring.current.style.transform = ''; if (dot.current) dot.current.style.transform = ''; };
   useEffect(() => rest, []);
-  return <><div className="zone move" onPointerDown={(e) => { if (o.current) return; const z = e.currentTarget as HTMLElement; z.setPointerCapture(e.pointerId); o.current = { id: e.pointerId, x: e.clientX, y: e.clientY }; const b = ring.current!.getBoundingClientRect(); ring.current!.style.transform = `translate(${e.clientX - b.left - b.width / 2}px,${e.clientY - b.top - b.height / 2}px)`; }}
-    onPointerMove={(e) => { if (o.current?.id !== e.pointerId) return; const dx = e.clientX - o.current.x, dy = e.clientY - o.current.y, d = Math.max(1, Math.hypot(dx, dy) / 44), x = dx / d, y = dy / d; dot.current!.style.transform = `translate(${x}px,${y}px)`; c.joy = { x: x / 44, y: y / 44 }; }} onPointerUp={(e) => { if (o.current?.id === e.pointerId) rest(); }} onPointerCancel={rest} />
-    <div className="zone aim" onPointerDown={(e) => { (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId); l.current = { id: e.pointerId, x: e.clientX, y: e.clientY }; }} onPointerMove={(e) => { if (l.current?.id !== e.pointerId) return; c.look(e.clientX - l.current.x, e.clientY - l.current.y, 2.4); l.current.x = e.clientX; l.current.y = e.clientY; }} onPointerUp={() => { l.current = null; }} onPointerCancel={() => { l.current = null; }} />
+  return <><div className="zone move" onPointerDown={(e) => { if (o.current) return; const z = e.currentTarget as HTMLElement; z.setPointerCapture(e.pointerId); o.current = { id: e.pointerId, x: e.clientX, y: e.clientY }; const b = ring.current!.getBoundingClientRect(); const [x, y] = local(e.clientX - b.left - b.width / 2, e.clientY - b.top - b.height / 2); ring.current!.style.transform = `translate(${x}px,${y}px)`; }}
+    onPointerMove={(e) => { if (o.current?.id !== e.pointerId) return; const [dx, dy] = local(e.clientX - o.current.x, e.clientY - o.current.y), d = Math.max(1, Math.hypot(dx, dy) / 44), x = dx / d, y = dy / d; dot.current!.style.transform = `translate(${x}px,${y}px)`; c.joy = { x: x / 44, y: y / 44 }; }} onPointerUp={(e) => { if (o.current?.id === e.pointerId) rest(); }} onPointerCancel={rest} />
+    <div className="zone aim" onPointerDown={(e) => { (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId); l.current = { id: e.pointerId, x: e.clientX, y: e.clientY }; }} onPointerMove={(e) => { if (l.current?.id !== e.pointerId) return; c.look(...local(e.clientX - l.current.x, e.clientY - l.current.y), 2.4); l.current.x = e.clientX; l.current.y = e.clientY; }} onPointerUp={() => { l.current = null; }} onPointerCancel={() => { l.current = null; }} />
     <div className="stick" ref={ring}><i ref={dot} /></div></>;
 }
 /** Qui parle dans l'équipe. Sur ordinateur, c'est aussi le rappel de la touche pour parler. */
@@ -111,9 +108,8 @@ export function VoiceBox() {
   return <div className="voicebox" onClick={(e) => e.stopPropagation()}><label className="check"><input id="hear" type="checkbox" checked={hear} onChange={(e) => voice.hear((e.target as HTMLInputElement).checked)} />Voix de mon équipe</label>{hear && heard.map(([id, n]) => <button type="button" key={id} className={muted.includes(id) ? 'off' : ''} onClick={() => voice.mute(id)}><Icon i={muted.includes(id) ? 'nomic' : 'mic'} s={18} />{n}<em>{muted.includes(id) ? 'Rétablir' : 'Couper'}</em></button>)}</div>;
 }
 function Pad({ cop }: { cop: boolean }) {
-  const solo = useStore((s) => s.solo), mic = useStore((s) => s.mic), tx = useStore((s) => s.tx);
   const c = game.ctl, [run, setRun] = useState(c.touchRun), [aim, setAim] = useState(c.aim);
-  return <div className="padbtns"><Btn kind="quiet" icon="smile" label="Émotes et phrases" onClick={() => set({ panel: 'emotes' })} />{cop ? <Btn kind="quiet" icon="zoom" label="Zoom" className={aim ? 'on' : ''} onClick={() => { c.aim = !c.aim; setAim(c.aim); }} /> : <Btn kind="quiet" icon="jump" label="Sauter" onClick={() => { c.jumpAt = performance.now(); }} />}{!solo && <Btn kind="quiet" icon={mic === 'on' ? 'mic' : 'nomic'} label={mic === 'on' ? 'Couper le micro' : 'Parler à mon équipe'} className={`${mic === 'on' ? 'live' : ''} ${tx ? 'tx' : ''}`} onClick={() => voice.toggle()} />}<Btn kind="quiet" icon="run" label="Courir" className={`${solo ? 'wide' : ''} ${run ? 'on' : ''}`} onClick={() => { c.touchRun = !c.touchRun; setRun(c.touchRun); }} /></div>;
+  return <RoundPad a={cop ? { icon: 'zoom', label: 'Zoom', k: '', look: aim ? 'on' : 'blue', onPress: () => { c.aim = !c.aim; setAim(c.aim); } } : undefined} b={{ icon: 'run', label: 'Courir', k: '', look: run ? 'on' : 'green', onPress: () => { c.touchRun = !c.touchRun; setRun(c.touchRun); } }} />;
 }
 
 export function Board() {

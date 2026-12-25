@@ -1,13 +1,12 @@
 import { get } from './store';
 
-/** Tous les sons sont synthétisés : aucun fichier à télécharger, aucun droit à payer. */
+/** Les bruitages sont synthétisés et la musique est originale : aucun droit à payer, aucun bruit de fond. */
 class Audio {
-  private c: AudioContext | null = null; private mus!: GainNode; private fx!: GainNode; private noise!: AudioBuffer; private next = 0; private step = 0; mode: 'menu' | 'game' | 'off' = 'menu'; /** ambiance de la map */ mood: 'musee' | 'calme' | 'marche' | 'fete' = 'musee'; private nextAmb = 0; /** baisse la musique quand quelqu'un parle */ duck = 1; private amb: GainNode | null = null; private lx = 0; private lz = 0; private ry = 0;
+  private c: AudioContext | null = null; private mus!: GainNode; private fx!: GainNode; private noise!: AudioBuffer; private song: AudioBufferSourceNode | null = null; /** la fin de manche accélère un peu */ rate = 1; mode: 'menu' | 'game' | 'off' = 'menu'; /** ambiance de la map */ mood: 'musee' | 'calme' | 'marche' | 'fete' = 'musee'; /** baisse la musique quand quelqu'un parle */ duck = 1; private lx = 0; private lz = 0; private ry = 0;
   unlock() {
     if (this.c) { void this.c.resume(); return; } const C = window.AudioContext ?? (window as any).webkitAudioContext; if (!C) return; const c = (this.c = new C()); const comp = c.createDynamicsCompressor(); comp.connect(c.destination);
     this.mus = c.createGain(); this.fx = c.createGain(); this.mus.connect(comp); this.fx.connect(comp); this.noise = c.createBuffer(1, c.sampleRate, c.sampleRate); const d = this.noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
-    // murmure de foule : bruit filtré qui ondule
-    const s = c.createBufferSource(); s.buffer = this.noise; s.loop = true; s.playbackRate.value = 0.6; const f = c.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 420; f.Q.value = 1.1; this.amb = c.createGain(); this.amb.gain.value = 0; const l = c.createOscillator(), lg = c.createGain(); l.frequency.value = 0.7; lg.gain.value = 120; l.connect(lg).connect(f.frequency); s.connect(f).connect(this.amb).connect(this.fx); s.start(); l.start(); this.next = c.currentTime + 0.1; setInterval(() => { if (c.state === 'running') this.music(); }, 60);
+    void this.load(c); setInterval(() => { if (c.state === 'running') this.music(); }, 150);
   }
   /** Coupe le son quand le jeu passe en arrière-plan : moins de batterie. */
   sleep(on: boolean) { if (this.c) void (on ? this.c.suspend() : this.c.resume()); }
@@ -16,17 +15,12 @@ class Audio {
   listen(x: number, z: number, yaw: number) { this.lx = x; this.lz = z; this.ry = yaw; }
   private tone(f: number, t: number, d: number, v: number, type: OscillatorType = 'sine', to?: number, out: AudioNode = this.fx) { const c = this.c!, o = c.createOscillator(), g = c.createGain(); o.type = type; o.frequency.setValueAtTime(f, t); if (to) o.frequency.exponentialRampToValueAtTime(to, t + d); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(v, t + 0.008); g.gain.exponentialRampToValueAtTime(0.0001, t + d); o.connect(g).connect(out); o.start(t); o.stop(t + d + 0.02); }
   private hiss(t: number, d: number, v: number, f: number, out: AudioNode = this.fx, type: BiquadFilterType = 'bandpass') { const c = this.c!, s = c.createBufferSource(), b = c.createBiquadFilter(), g = c.createGain(); s.buffer = this.noise; b.type = type; b.frequency.value = f; g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(0.0001, t + d); s.connect(b).connect(g).connect(out); s.start(t, Math.random() * 0.8); s.stop(t + d); }
-  /** Musique : balafon pentatonique, basse et percussions, sur un tempo dansant. */
+  /** Musique originale (tools/musique.py), chargée après le premier toucher. Elle boucle entre deux points, sans coupure. */
+  private async load(c: AudioContext) {
+    try { const raw = atob((await import('../assets/musique.mp3?inline')).default.split(',')[1]), b = new Uint8Array(raw.length); for (let i = 0; i < b.length; i++) b[i] = raw.charCodeAt(i); const s = (this.song = c.createBufferSource()); s.buffer = await new Promise<AudioBuffer>((ok, no) => { void c.decodeAudioData(b.buffer, ok, no); }); s.loop = true; s.loopStart = 0.12; s.loopEnd = 0.12 + (24 * 4 * 60) / 122; s.connect(this.mus); s.start(0, 0.12); } catch (e) { console.warn('musique indisponible', e); }
+  }
   private music() {
-    const c = this.c; if (!c) return; const S = get().settings, on = this.mode !== 'off'; this.mus.gain.setTargetAtTime(on ? S.music * this.duck * (this.mode === 'menu' ? 0.55 : { musee: 0.2, calme: 0.09, marche: 0.2, fete: 0.42 }[this.mood]) : 0, c.currentTime, 0.4); this.fx.gain.value = S.sound; this.amb!.gain.setTargetAtTime(this.mode === 'game' ? { musee: 0.05, calme: 0.016, marche: 0.075, fete: 0.08 }[this.mood] : 0.012, c.currentTime, 1);
-    if (this.mode === 'game' && c.currentTime > this.nextAmb) { this.nextAmb = c.currentTime + 1.5 + Math.random() * 5; const t = c.currentTime; if (this.mood === 'marche') this.tone(1760, t, 0.09, 0.035, 'square'); else if (this.mood === 'calme') this.hiss(t, 0.16, 0.05, 3400); else if (this.mood === 'fete' && Math.random() < 0.4) for (let i = 0; i < 7; i++) this.tone(900 + (i % 2) * 260, t + i * 0.07, 0.07, 0.03, 'triangle'); }
-    const dt = 60 / { musee: 116, calme: 92, marche: 112, fete: 126 }[this.mode === 'game' ? this.mood : 'musee'] / 4; while (this.next < c.currentTime + 0.15) {
-      const i = this.step++, t = this.next, b = i % 16, bar = (i >> 4) % 8, N = [392, 440, 523.25, 587.33, 659.25, 783.99, 880, 1046.5], root = [98, 98, 130.81, 146.83][bar >> 1]; this.next += dt * (i % 2 ? 0.92 : 1.08);
-      if (b % 4 === 0) this.tone(120, t, 0.16, 0.5, 'sine', 45, this.mus); if (b === 4 || b === 12 || (bar % 2 && b === 15)) this.hiss(t, 0.11, 0.22, 1900, this.mus); if (b % 2) this.hiss(t, 0.035, 0.09, 7500, this.mus, 'highpass'); if ([3, 6, 11, 14].includes(b)) this.tone(b % 4 === 3 ? 310 : 225, t, 0.1, 0.14, 'triangle', 170, this.mus);
-      if ([0, 3, 6, 8, 11, 14].includes(b)) this.tone(root * (b === 14 ? 1.5 : 1), t, 0.2, 0.3, 'triangle', undefined, this.mus);
-      const mel = [[4, -1, 3, 4, -1, 2, -1, 3, 1, -1, 2, -1, 0, -1, 1, -1], [4, -1, 5, 4, -1, 3, -1, 4, 2, -1, 3, 2, -1, 1, 0, -1], [5, -1, 4, 5, -1, 7, -1, 5, 4, -1, 3, -1, 4, -1, 2, -1], [2, 3, -1, 4, -1, 3, 2, -1, 1, -1, 0, -1, -1, 1, 2, -1]][bar % 4][b];
-      if (mel >= 0 && bar < 7) { const f = N[mel]; this.tone(f, t, 0.24, 0.17, 'sine', undefined, this.mus); this.tone(f * 3.93, t, 0.06, 0.05, 'sine', undefined, this.mus); }
-    }
+    const c = this.c!, S = get().settings, v = this.mode === 'off' ? 0 : this.mode === 'menu' ? 0.75 : { musee: 0.38, calme: 0.26, marche: 0.38, fete: 0.6 }[this.mood]; this.mus.gain.setTargetAtTime(S.music * this.duck * v, c.currentTime, 0.4); this.fx.gain.value = S.sound; this.song?.playbackRate.setTargetAtTime(this.mode === 'game' ? this.rate : 1, c.currentTime, 0.5);
   }
   play(s: string, x?: number, z?: number) {
     const c = this.c; if (!c || c.state !== 'running') return; const t = c.currentTime + 0.01; let v = 1, out: AudioNode = this.fx;
