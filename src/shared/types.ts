@@ -56,6 +56,8 @@ export interface Me extends Body {
   garba?: { has: boolean; dash: number; eat: boolean; dance: boolean; hot: number; score: number; rank: number; share: number };
   /** Manawa : attiéké (sur 100), fin du sprint, attente avant le prochain, endroit du parcours, Tantie ressert, a servi un chef, place. */
   manawa?: { att: number; dash: number; cd: number; zone: number; fed: boolean; done: boolean; rank: number };
+  /** Gare : danse en cours, quai devant lequel on se tient (-1 si aucun). */
+  gare?: { dance: boolean; quai: number };
 }
 
 export type Phase = 'mix' | 'play' | 'end';
@@ -69,6 +71,7 @@ export interface Snap {
   /** Boro : ce qui arrive sur la route. */ boro?: { ev: RoadEv[] };
   /** Garba : bouchées restantes, plat, piments disponibles, classement. */ garba?: { left: number; plate: Plate; pims: boolean[]; top: [number, number][] };
   /** Manawa : tirage des obstacles, qui a servi chaque chef (0 : personne), et par joueur attiéké et service. */ manawa?: { seed: number; chefs: number[]; top: [number, number, number][] };
+  /** Gare (lobby) : les jeux à quai et les votes de chacun. */ gare?: { quais: string[]; votes: number[] };
   me: Me | null;
 }
 export const STRIDE = 8;
