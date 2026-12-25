@@ -4,13 +4,14 @@ import { spawn } from 'node:child_process';
 import { Client } from '@colyseus/sdk';
 import type { Lobby } from '../src/shared/protocol';
 import { Decoder, packInputs, type Wire } from '../src/shared/codec';
+import { VOICE_BYTES, VOICE_SAMPLES, VoiceEncoder, decodeVoice } from '../src/shared/voice';
 import type { Snap } from '../src/shared/types';
 const PORT = 2599, wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const srv = spawn('npx', ['tsx', 'src/server/index.ts'], { env: { ...process.env, PORT: String(PORT) }, stdio: ['ignore', 'pipe', 'inherit'], detached: true });
 const kill = () => { try { process.kill(-srv.pid!); } catch { /* déjà arrêté */ } }; process.on('exit', kill);
 await new Promise<void>((r) => srv.stdout.on('data', (d) => { if (String(d).includes('prêt')) r(); }));
-type C = { room: any; lobby?: Lobby; snap?: Snap; snaps: number; bytes: number; notes: string[] };
-const wire = (room: any): C => { const c: C = { room, snaps: 0, bytes: 0, notes: [] }; room.onMessage('lobby', (m: Lobby) => (c.lobby = m)); const dec = new Decoder(); room.onMessage('s', (m: Wire) => { c.bytes += m[2].length; c.snap = dec.decode(m); c.snaps++; }); room.onMessage('ev', () => {}); room.onMessage('chat', () => {}); room.onMessage('result', () => {}); room.onMessage('note', (m: string) => c.notes.push(m)); return c; };
+type C = { room: any; lobby?: Lobby; snap?: Snap; snaps: number; bytes: number; notes: string[]; voice: [number, Uint8Array][] };
+const wire = (room: any): C => { const c: C = { room, snaps: 0, bytes: 0, notes: [], voice: [] }; room.onMessage('v', (m: [number, Uint8Array]) => c.voice.push(m)); room.onMessage('lobby', (m: Lobby) => (c.lobby = m)); const dec = new Decoder(); room.onMessage('s', (m: Wire) => { c.bytes += m[2].length; c.snap = dec.decode(m); c.snaps++; }); room.onMessage('ev', () => {}); room.onMessage('chat', () => {}); room.onMessage('result', () => {}); room.onMessage('note', (m: string) => c.notes.push(m)); return c; };
 const cli = () => new Client(`http://localhost:${PORT}`);
 try {
   const host = wire(await cli().create('woyo', { name: 'Sarah', look: 4, isPrivate: true })); await wait(200);
@@ -25,6 +26,13 @@ try {
   const rate = all.map((c, i) => (c.snaps - n0[i]) / 6); console.log(`✓ 16 joueurs actifs : ${Math.min(...rate).toFixed(1)} à ${Math.max(...rate).toFixed(1)} instantanés par seconde`); assert(Math.min(...rate) > 12);
   for (const bad of [null, 'x', 42, { a: 'emote', i: 1e9 }, { a: '__proto__' }]) all[1].room.send('act', bad); all[1].room.send('in', [null, { seq: NaN }]); all[1].room.send('in', new Uint8Array(3)); all[1].room.send('in', new Uint8Array(900)); all[1].room.send('nimporte', {}); await wait(300); assert(all[1].room.connection.isOpen !== false); console.log('✓ messages invalides ignorés');
   for (const c of all) { const m = c.snap!.me!, i = c.snap!.e.findIndex((v, k) => k % 8 === 0 && v === m.id); assert(Math.abs(c.snap!.e[i + 2] - m.x) < 0.02 && c.snap!.e.length === (28 + 16) * 8, 'instantané mal reconstitué'); } console.log('✓ format compact : chaque client reconstitue les 44 personnages');
+  // voix : qualité du codage, puis séparation des équipes
+  { const x = Float32Array.from({ length: VOICE_SAMPLES }, (_, i) => 0.4 * Math.sin(i * 0.12) + 0.2 * Math.sin(i * 0.31)), en = new VoiceEncoder(); en.encode(x); const b = en.encode(x), y = decodeVoice(b); let s = 0, e = 0; x.forEach((v, i) => { s += v * v; e += (v - y[i]) ** 2; }); const db = 10 * Math.log10(s / e); assert.equal(b.length, VOICE_BYTES); assert(db > 18, `voix trop dégradée : ${db}`); console.log(`✓ voix compressée 4 fois, ${db.toFixed(0)} dB de fidélité`); }
+  { const faux = all.filter((c) => !cops.includes(c)), pk = () => new Uint8Array(VOICE_BYTES), clear = () => all.forEach((c) => { c.voice = []; });
+    faux[0].room.send('v', pk()); await wait(200); assert(all.every((c) => !c.voice.length)); for (const c of all) c.room.send('vl', true); await wait(150);
+    faux[0].room.send('v', pk()); await wait(250); assert(faux.slice(1).every((c) => c.voice.length === 1 && c.voice[0][0] === faux[0].snap!.me!.id)); assert(cops.every((c) => !c.voice.length), 'un Limier a entendu un Caméléon !'); assert(!faux[0].voice.length);
+    clear(); cops[0].room.send('v', pk()); await wait(250); assert(cops.slice(1).every((c) => c.voice.length === 1)); assert(faux.every((c) => !c.voice.length), 'un Caméléon a entendu un Limier !'); console.log('✓ voix : chaque équipe n’entend qu’elle-même');
+    await wait(600); clear(); for (const c of faux.slice(0, 5)) c.room.send('v', pk()); await wait(250); assert.equal(new Set(faux[8].voice.map((v) => v[0])).size, 3); await wait(700); clear(); for (let i = 0; i < 60; i++) faux[0].room.send('v', pk()); for (const bad of [new Uint8Array(10), 'x', null, new Uint8Array(4000)]) faux[0].room.send('v', bad); await wait(400); assert(faux[1].voice.length <= 13); faux[1].room.send('vl', false); await wait(700); clear(); faux[0].room.send('v', pk()); await wait(250); assert(!faux[1].voice.length && faux[2].voice.length); console.log('✓ voix : 3 personnes à la fois, débit limité, écoute coupée respectée'); }
   // coupure réseau brutale, puis retour
   const d = all[2], n = d.snaps; d.room.connection.close(4010); await wait(400); const off = host.lobby!.players.find((p) => p.id === d.room.sessionId)!; console.log('  pendant la coupure, en ligne :', off?.online); await wait(5000); assert(host.lobby!.players.find((p) => p.id === d.room.sessionId)?.online, 'pas reconnecté'); assert(d.snaps > n); console.log('✓ reconnexion automatique, même personnage');
   await host.room.leave(); await wait(400); assert.notEqual(all[1].lobby!.host, host.room.sessionId); assert.equal(all[1].lobby!.players.length, 15); console.log('✓ l’hôte part : un autre joueur prend le relais, un bot garde son personnage');

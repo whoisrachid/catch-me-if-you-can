@@ -5,6 +5,7 @@ import { CharEncoder, ClientEncoder, unpackInputs } from '../shared/codec';
 import { GUIDE_LOOK } from '../shared/looks';
 import { MAPS } from '../shared/maps';
 import { BOT_NAMES, cleanName, cleanText, type JoinOpts, type Lobby, type LobbyPlayer } from '../shared/protocol';
+import { VOICE_BYTES, VOICE_SPEAKERS } from '../shared/voice';
 import { Sim, type Seat } from '../shared/sim/sim';
 
 const LETTERS = 'ABCDEFGHJKLMNPRSTUVWXYZ';
@@ -16,6 +17,8 @@ export class WoyoRoom extends Room {
   maxClients = CFG.maxPlayers; maxMessagesPerSecond = 80; patchRate = null; autoBatchMessages = true;
   private players = new Map<string, LobbyPlayer & { chatAt: number }>();
   private host = ''; private isPrivate = false; private map = 'musee'; private fill = 8;
+  /** Voix : qui écoute, et quand chacun a parlé pour la dernière fois. Rien n'est conservé. */
+  private hears = new Set<string>(); private spoke = new Map<string, { at: number; budget: number; told: number }>();
   private phase: Lobby['state'] = 'lobby'; private count = 0; private sim: Sim | null = null; private acc = 0; private endIn = 0;
   /** Manches jouées comme policier : chacun son tour, bots compris. */
   private turns = new Map<string, number>(); private chars = new CharEncoder(); private enc = new Map<string, ClientEncoder>();
@@ -35,6 +38,8 @@ export class WoyoRoom extends Room {
       const role = this.sim && !this.sim.result ? this.sim.byKey.get(c.sessionId)?.p?.role : undefined;
       for (const o of this.clients) if (!role || this.sim!.byKey.get(o.sessionId)?.p?.role === role) o.send('chat', { from: p.name, text, team: role });
     });
+    on('vl', (c, _, m) => { if (m === true) this.hears.add(c.sessionId); else this.hears.delete(c.sessionId); });
+    on('v', (c, _, m) => this.voice(c, m));
     this.onMessage('*', () => {});
     let last = performance.now(); // notre propre horloge : celle du salon avance aussi en dehors de cette boucle
     this.setTimestep(() => { const t = performance.now(); this.update((t - last) / 1000); last = t; }, 1000 * DT);
@@ -50,8 +55,18 @@ export class WoyoRoom extends Room {
   onReconnect(c: Client) { this.enc.delete(c.sessionId); // il lui faut un état complet
     const p = this.players.get(c.sessionId); if (p) p.online = true; this.sim?.setBot(c.sessionId, false); this.sync(); }
   onLeave(c: Client) {
-    this.players.delete(c.sessionId); this.turns.delete(c.sessionId); this.sim?.setBot(c.sessionId, true);
+    this.players.delete(c.sessionId); this.turns.delete(c.sessionId); this.hears.delete(c.sessionId); this.spoke.delete(c.sessionId); this.sim?.setBot(c.sessionId, true);
     if (this.host === c.sessionId) this.host = [...this.players.values()].find((p) => p.online)?.id ?? [...this.players.keys()][0] ?? ''; this.sync();
+  }
+
+  /** Relaie un paquet de voix aux seuls joueurs de la même équipe. Hors partie, rien ne passe. */
+  private voice(c: Client, b: unknown) {
+    const s = this.sim, me = s?.byKey.get(c.sessionId); if (!s || s.result || !me?.p || !(b instanceof Uint8Array) || b.length !== VOICE_BYTES) return;
+    const now = performance.now(), v = this.spoke.get(c.sessionId) ?? { at: -1e9, budget: 12, told: -1e9 }; this.spoke.set(c.sessionId, v);
+    v.budget = Math.min(12, v.budget + ((now - v.at) / 1000) * 20); // 17 paquets par seconde suffisent à une voix
+    const role = me.p.role; if (now - v.at > 500) { let n = 0; for (const [k, o] of this.spoke) if (k !== c.sessionId && now - o.at < 500 && s.byKey.get(k)?.p?.role === role) n++; if (n >= VOICE_SPEAKERS) { if (now - v.told > 4000) { v.told = now; c.send('note', 'Trois personnes parlent déjà, attends un peu.'); } return; } }
+    if (v.budget < 1) return; v.budget -= 1; v.at = now;
+    for (const o of this.clients) if (o !== c && this.hears.has(o.sessionId) && s.byKey.get(o.sessionId)?.p?.role === role && ((o.ref as { bufferedAmount?: number })?.bufferedAmount ?? 0) < 24000) o.send('v', [me.id, b]);
   }
 
   private sync() {

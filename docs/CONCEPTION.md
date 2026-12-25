@@ -69,6 +69,14 @@ Danse générale et panne partout, puis des événements propres à chaque map :
 - **Au téléphone** : manette flottante, trois boutons ronds, plan à la demande. La question piège et les émotes remplacent les commandes.
 - **Contrôle automatique** : `npm run test:ui` ouvre 10 tailles d'écran et échoue si deux blocs se touchent, sortent de l'écran ou coupent leur texte.
 
+## Chat vocal d'équipe
+- **Parler** : maintenir C sur ordinateur, toucher le bouton micro sur téléphone. Le micro est toujours coupé au départ.
+- **Équipes séparées** : le serveur relaie la voix aux seuls joueurs de la même équipe, pendant la manche uniquement. Rien n'est enregistré.
+- **Légèreté** : `src/shared/voice.ts` compresse à 8 Ko par seconde de parole et n'envoie rien pendant les silences. Trois personnes au plus parlent en même temps.
+- **Pourquoi passer par le serveur** : les joueurs ne voient pas l'adresse internet des autres, et cela marche sur les réseaux mobiles qui bloquent les liaisons directes.
+- **Sécurité** : écoute coupée par défaut en salon public, et chacun peut couper une personne depuis Pause ou la liste des joueurs.
+- Le micro exige une adresse en `https` (ou `localhost`).
+
 ## Maps
 | Map | Particularité |
 |---|---|

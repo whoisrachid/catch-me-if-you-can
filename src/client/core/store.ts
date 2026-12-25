@@ -3,19 +3,19 @@ import type { ChatMsg, Lobby } from '../../shared/protocol';
 import type { GameEvent, Result, Role, Snap } from '../../shared/types';
 
 export type Screen = 'menu' | 'solo' | 'join' | 'lobby' | 'game' | 'look';
-export interface Settings { sens: number; music: number; sound: number; gfx: 'auto' | 'eco' | 'basse' | 'moyenne' | 'haute'; learned: 'eco' | 'basse' | 'moyenne' | 'haute' | null; invert: boolean; big: boolean; left: boolean; map: string }
+export interface Settings { sens: number; music: number; sound: number; gfx: 'auto' | 'eco' | 'basse' | 'moyenne' | 'haute'; learned: 'eco' | 'basse' | 'moyenne' | 'haute' | null; invert: boolean; big: boolean; left: boolean; map: string; voice: number }
 export interface Toast { id: number; text: string; tone: 'good' | 'bad' | 'info' | 'news' }
 export interface State {
   screen: Screen; busy: string | null; error: string | null; name: string; look: number; settings: Settings; lobby: Lobby | null; myId: string; hud: Omit<Snap, 'e'> | null; result: Result | null;
-  toasts: Toast[]; verdict: Extract<GameEvent, { t: 'verdict' }> | null; chat: ChatMsg[]; paused: boolean; board: boolean; panel: 'emotes' | 'phrases' | null; typing: boolean; solo: boolean; soloRole: Role | null; touch: boolean; settingsOpen: boolean; intro: number; offline: boolean; fps: number; map: string; plan: boolean;
+  toasts: Toast[]; verdict: Extract<GameEvent, { t: 'verdict' }> | null; chat: ChatMsg[]; paused: boolean; board: boolean; panel: 'emotes' | 'phrases' | null; typing: boolean; solo: boolean; soloRole: Role | null; touch: boolean; settingsOpen: boolean; intro: number; offline: boolean; fps: number; map: string; plan: boolean; /** voix d'équipe */ hear: boolean; mic: 'off' | 'ask' | 'on'; tx: boolean; talking: [number, string][]; heard: [number, string][]; muted: number[];
 }
 const read = () => { try { return JSON.parse(localStorage.getItem('woyo') ?? '{}'); } catch { return {}; } };
 const saved = read();
 if (saved.settings && !['musee', 'biblio', 'marche', 'mariage'].includes(saved.settings.map)) delete saved.settings.map;
 let s: State = {
   screen: 'menu', busy: null, error: null, name: typeof saved.name === 'string' ? saved.name : '', look: Number.isInteger(saved.look) && saved.look >= 0 && saved.look < 48 ? saved.look : 0,
-  settings: { sens: 1, music: 0.5, sound: 0.8, gfx: 'auto', learned: null, invert: false, big: false, left: false, map: 'musee', ...(saved.settings ?? {}) }, lobby: null, myId: '', hud: null, result: null, toasts: [], verdict: null, chat: [], paused: false, board: false, panel: null, typing: false, solo: false, soloRole: null,
-  touch: matchMedia('(pointer: coarse)').matches, settingsOpen: false, intro: 0, offline: false, fps: 60, map: 'musee', plan: false,
+  settings: { sens: 1, music: 0.5, sound: 0.8, gfx: 'auto', learned: null, invert: false, big: false, left: false, map: 'musee', voice: 0.9, ...(saved.settings ?? {}) }, lobby: null, myId: '', hud: null, result: null, toasts: [], verdict: null, chat: [], paused: false, board: false, panel: null, typing: false, solo: false, soloRole: null,
+  touch: matchMedia('(pointer: coarse)').matches, settingsOpen: false, intro: 0, offline: false, fps: 60, map: 'musee', plan: false, hear: false, mic: 'off', tx: false, talking: [], heard: [], muted: [],
 };
 const subs = new Set<() => void>();
 export const get = () => s;

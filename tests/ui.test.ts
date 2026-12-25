@@ -12,7 +12,7 @@ const STATES: Record<string, any> = {
   simple: {}, 'deux actions': { me: { use: 'S’asseoir à la cérémonie', alt: 'Imiter le voisin' } }, 'message long': { toast: 'Dans 30 s, la cage sera scellée : dernière chance de s’évader !', me: { use: 'Photographier la pièce montée', alt: 'Imiter le voisin', key: true, susp: 80 } },
   'question piège': { toast: 'Question piège ! Réponds vite et juste.', me: { q: { text: 'Tu faisais quoi juste avant ?', opts: ['Je photographiais la pièce montée', 'J’arrangeais ma tenue', 'Je me servais au buffet'], left: 4 } } },
   émotes: { panel: 'emotes', toast: 'Le DJ : « Tout le monde sur la piste ! »' }, phrases: { panel: 'phrases' }, 'action en cours': { me: { prog: { label: 'Crochetage…', p: 0.4 } } }, limier: { me: { role: 'police', clues: [long, long], use: 'Contrôle dans 5 s', alt: 'Attraper' } }, verdict: { me: { role: 'police' }, verdict: { t: 'verdict', id: 1, q: 'x', answer: 'Je photographiais la pièce montée', ok: false } },
-  plan: { plan: true, toast: 'Une abeille : Salon des mariés !' }, chat: { solo: false, typing: true, chat: ['On est ensemble, je garde la porte de la cage !', 'Y a drap, il arrive !'].map((text) => ({ from: 'Clarisse', text, at: Date.now() })) }, seize: { hud: { total: 12, alive: 7, quota: 6 } },
+  plan: { plan: true, toast: 'Une abeille : Salon des mariés !' }, chat: { solo: false, typing: true, chat: ['On est ensemble, je garde la porte de la cage !', 'Y a drap, il arrive !'].map((text) => ({ from: 'Clarisse', text, at: Date.now() })) }, voix: { solo: false, set: { hear: true, mic: 'on', tx: true, talking: [[1, 'Clarisse'], [2, 'Didier B.']], heard: [[1, 'Clarisse']] }, me: { use: 'Regarder la toile', alt: 'Imiter le voisin' } }, seize: { hud: { total: 12, alive: 7, quota: 6 } },
 };
 let bad = 0, n = 0;
 for (const big of [false, true]) for (const [w, h, touch] of SIZES) {
@@ -29,8 +29,8 @@ for (const big of [false, true]) for (const [w, h, touch] of SIZES) {
   await p.evaluate(() => { (window as any).__s.set({ screen: 'solo' }); }); await p.waitForTimeout(60); await p.evaluate(() => (document.querySelector('.page footer .main') as HTMLElement).click()); await p.waitForSelector('.hud .score');
   await p.evaluate(() => { const g = (window as any).__g; g.session.paused = true; g.gl.setAnimationLoop(null); }); const base = await p.evaluate(() => (window as any).__s.get().hud);
   for (const [name, s] of Object.entries(STATES)) {
-    await p.evaluate(([base, s]) => { const { set } = (window as any).__s, me = { ...base.me, use: undefined, alt: undefined, prisoner: false, ...s.me }; set({ hud: { ...base, ph: 'play', left: 201, ...s.hud, me }, toasts: s.toast ? [{ id: Math.random(), text: s.toast, tone: 'news' }] : [], panel: s.panel ?? null, verdict: s.verdict ?? null, plan: !!s.plan, typing: !!s.typing, chat: s.chat ?? [], solo: s.solo ?? true, intro: -1e6, paused: false, board: false }); }, [base, s] as any);
-    await p.waitForTimeout(320); await check(name, '.chip,.score,.tools .btn,.msg,.plan,.chatbox,.do,.prog,.verdict,.quiz,.panel,.stick,.padbtns .btn,.keys');
+    await p.evaluate(([base, s]) => { const { set } = (window as any).__s, me = { ...base.me, use: undefined, alt: undefined, prisoner: false, ...s.me }; set({ hud: { ...base, ph: 'play', left: 201, ...s.hud, me }, toasts: s.toast ? [{ id: Math.random(), text: s.toast, tone: 'news' }] : [], panel: s.panel ?? null, verdict: s.verdict ?? null, plan: !!s.plan, typing: !!s.typing, chat: s.chat ?? [], solo: s.solo ?? true, mic: 'off', tx: false, talking: [], ...s.set, intro: -1e6, paused: false, board: false }); }, [base, s] as any);
+    await p.waitForTimeout(320); await check(name, '.chip,.score,.tools .btn,.msg,.plan,.chatbox,.do,.prog,.verdict,.quiz,.panel,.stick,.padbtns .btn,.keys,.speak');
     if (process.env.SHOTS && !big) await p.screenshot({ path: `${process.env.SHOTS}/${w}_${name.replace(/\W/g, '')}.png` });
   }
   await p.close();

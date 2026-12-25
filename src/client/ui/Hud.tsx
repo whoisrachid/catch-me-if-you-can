@@ -4,6 +4,7 @@ import { MAPS } from '../../shared/maps';
 import { EMOTES, PHRASES, type Me } from '../../shared/types';
 import { game, send } from '../actions';
 import { get, set, useStore, type State } from '../core/store';
+import { voice } from '../core/voice';
 import { Btn, Icon, Key, act, clock } from './kit';
 
 type H = NonNullable<State['hud']>;
@@ -34,7 +35,7 @@ export function Hud() {
     {typing && touch && <ChatBox />}
     <div className="view">{big && <div className="intro"><Icon i={cop ? 'badge' : 'cam'} s={54} /><b>{cop ? 'Limier' : 'Caméléon'}</b><p>{cop ? 'Trouve ceux qui font semblant' : 'Fais semblant d’être un visiteur'}</p></div>}</div>
     {touch && typing ? null : touch && sheet ? <div className="sheetrow">{m.q ? <Quiz m={m} /> : <Panel />}</div> : <div className="bottom">
-      <div className="left">{touch ? <Stick /> : <>{!solo && <ChatBox />}<Help /></>}</div>
+      <div className="left">{!solo && <Speakers />}{touch ? <Stick /> : <>{!solo && <ChatBox />}<Help /></>}</div>
       <div className="slot">{m.q ? <Quiz m={m} /> : m.prog ? <div className="prog"><span>{m.prog.label}</span><i><u style={{ width: `${m.prog.p * 100}%` }} /></i></div> : verdict ? <div className={`verdict ${verdict.ok ? 'ok' : 'ko'}`}><b>{verdict.answer}</b><span>{verdict.ok ? 'Réponse crédible' : 'Réponse louche'}</span></div>
         : <>{m.use && <button type="button" className="do" onClick={() => act({ a: 'use' })}>{!touch && <Key k="E" />}{m.use}</button>}{m.alt && <button type="button" className={`do ${cop ? 'red' : 'soft'}`} onClick={() => act({ a: 'alt' })}>{!touch && <Key k="F" />}{m.alt}</button>}</>}</div>
       <div className="right">{touch ? <Pad cop={cop} /> : panel ? <Panel /> : <Plan m={m} />}</div>
@@ -75,7 +76,7 @@ function ChatBox() {
 }
 /** L'aide clavier ne reste que le temps de la mise en place. On la retrouve dans le menu Pause. */
 function Help() { const mix = useStore((s) => s.hud?.ph === 'mix'); return mix ? <Keys /> : null; }
-export const Keys = () => { const solo = useStore((s) => s.solo); return <div className="keys">{([['ZQSD', 'Bouger'], ['Maj', 'Courir'], ['Espace', 'Sauter'], ['E', 'Agir'], ['T', 'Émotes'], ['V', 'Phrases'], ['Tab', 'Joueurs'], ...(solo ? [] : [['Entrée', 'Chat']])] as [string, string][]).map(([k, t]) => <span key={k}><Key k={k} />{t}</span>)}</div>; };
+export const Keys = () => { const solo = useStore((s) => s.solo); return <div className="keys">{([['ZQSD', 'Bouger'], ['Maj', 'Courir'], ['Espace', 'Sauter'], ['E', 'Agir'], ['T', 'Émotes'], ['V', 'Phrases'], ['Tab', 'Joueurs'], ...(solo ? [] : [['Entrée', 'Chat'], ['C', 'Parler']])] as [string, string][]).map(([k, t]) => <span key={k}><Key k={k} />{t}</span>)}</div>; };
 
 /** Plan des salles : il montre les lieux et toi, jamais les équipes. */
 function Plan({ m: me }: { m: Me }) {
@@ -93,14 +94,26 @@ function Stick() {
     <div className="zone aim" onPointerDown={(e) => { (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId); l.current = { id: e.pointerId, x: e.clientX, y: e.clientY }; }} onPointerMove={(e) => { if (l.current?.id !== e.pointerId) return; c.look(e.clientX - l.current.x, e.clientY - l.current.y, 2.4); l.current.x = e.clientX; l.current.y = e.clientY; }} onPointerUp={() => { l.current = null; }} onPointerCancel={() => { l.current = null; }} />
     <div className="stick" ref={ring}><i ref={dot} /></div></>;
 }
+/** Qui parle dans l'équipe. Sur ordinateur, c'est aussi le rappel de la touche pour parler. */
+function Speakers() {
+  const t = useStore((s) => s.talking), mic = useStore((s) => s.mic), tx = useStore((s) => s.tx), touch = useStore((s) => s.touch), show = mic !== 'off' && !touch;
+  if (!t.length && !show) return null;
+  return <div className="speak">{show && <span className={tx ? 'tx' : ''}><Icon i="mic" s={16} />{mic === 'ask' ? 'Autorise le micro' : 'Toi'}</span>}{t.slice(0, touch ? 2 : 3).map(([id, n]) => <span key={id} className="tx"><Icon i="mic" s={16} />{n}</span>)}</div>;
+}
+/** Réglages de la voix : tout couper, ou couper une seule personne. */
+export function VoiceBox() {
+  const solo = useStore((s) => s.solo), hear = useStore((s) => s.hear), heard = useStore((s) => s.heard), muted = useStore((s) => s.muted); if (solo) return null;
+  return <div className="voicebox" onClick={(e) => e.stopPropagation()}><label className="check"><input id="hear" type="checkbox" checked={hear} onChange={(e) => voice.hear((e.target as HTMLInputElement).checked)} />Voix de mon équipe</label>{hear && heard.map(([id, n]) => <button type="button" key={id} className={muted.includes(id) ? 'off' : ''} onClick={() => voice.mute(id)}><Icon i={muted.includes(id) ? 'nomic' : 'mic'} s={18} />{n}<em>{muted.includes(id) ? 'Rétablir' : 'Couper'}</em></button>)}</div>;
+}
 function Pad({ cop }: { cop: boolean }) {
+  const solo = useStore((s) => s.solo), mic = useStore((s) => s.mic), tx = useStore((s) => s.tx);
   const c = game.ctl, [run, setRun] = useState(c.touchRun), [aim, setAim] = useState(c.aim);
-  return <div className="padbtns"><Btn kind="quiet" icon="smile" label="Émotes et phrases" onClick={() => set({ panel: 'emotes' })} />{cop ? <Btn kind="quiet" icon="zoom" label="Zoom" className={aim ? 'on' : ''} onClick={() => { c.aim = !c.aim; setAim(c.aim); }} /> : <Btn kind="quiet" icon="jump" label="Sauter" onClick={() => { c.jumpAt = performance.now(); }} />}<Btn kind="quiet" icon="run" label="Courir" className={`wide ${run ? 'on' : ''}`} onClick={() => { c.touchRun = !c.touchRun; setRun(c.touchRun); }} /></div>;
+  return <div className="padbtns"><Btn kind="quiet" icon="smile" label="Émotes et phrases" onClick={() => set({ panel: 'emotes' })} />{cop ? <Btn kind="quiet" icon="zoom" label="Zoom" className={aim ? 'on' : ''} onClick={() => { c.aim = !c.aim; setAim(c.aim); }} /> : <Btn kind="quiet" icon="jump" label="Sauter" onClick={() => { c.jumpAt = performance.now(); }} />}{!solo && <Btn kind="quiet" icon={mic === 'on' ? 'mic' : 'nomic'} label={mic === 'on' ? 'Couper le micro' : 'Parler à mon équipe'} className={`${mic === 'on' ? 'live' : ''} ${tx ? 'tx' : ''}`} onClick={() => voice.toggle()} />}<Btn kind="quiet" icon="run" label="Courir" className={`${solo ? 'wide' : ''} ${run ? 'on' : ''}`} onClick={() => { c.touchRun = !c.touchRun; setRun(c.touchRun); }} /></div>;
 }
 
 export function Board() {
   const h = useStore((s) => s.hud), touch = useStore((s) => s.touch); if (!h?.me) return null; const m = h.me;
   return <div className="modal" onClick={() => set({ board: false })}><div className="sheet"><h1>{h.alive} libre{h.alive > 1 ? 's' : ''}, {h.pris.length} en cage</h1><p className="lead">{m.role === 'police' ? `Mets-en ${h.total - h.quota + 1} en cage pour gagner.` : `Il faut ${h.quota} Caméléon${h.quota > 1 ? 's' : ''} libre${h.quota > 1 ? 's' : ''} à la fin.`}</p>
-    <dl><dt>Limiers</dt><dd>{h.cops.map(([, n]) => n).join(', ')}</dd>{m.role === 'faux' && <><dt>Tes complices</dt><dd>{m.mates.length ? m.mates.map(([, n]) => n).join(', ') : 'Tu es seul sur ce coup !'}</dd></>}<dt>En cage</dt><dd>{h.pris.length ? h.pris.join(', ') : 'Personne pour l’instant'}</dd>{m.clues.length > 0 && <><dt>Kpakpato</dt><dd>{m.clues.join('. ')}.</dd></>}</dl>{touch && <Btn kind="main" onClick={() => set({ board: false })}>Fermer</Btn>}</div></div>;
+    <dl><dt>Limiers</dt><dd>{h.cops.map(([, n]) => n).join(', ')}</dd>{m.role === 'faux' && <><dt>Tes complices</dt><dd>{m.mates.length ? m.mates.map(([, n]) => n).join(', ') : 'Tu es seul sur ce coup !'}</dd></>}<dt>En cage</dt><dd>{h.pris.length ? h.pris.join(', ') : 'Personne pour l’instant'}</dd>{m.clues.length > 0 && <><dt>Kpakpato</dt><dd>{m.clues.join('. ')}.</dd></>}</dl><VoiceBox />{touch && <Btn kind="main" onClick={() => set({ board: false })}>Fermer</Btn>}</div></div>;
 }
 export const touchNow = () => get().touch;

@@ -9,7 +9,7 @@ import { audio } from '../core/audio';
 import { tier } from '../core/quality';
 import { get, set, useStore, type Settings } from '../core/store';
 import { listRooms } from '../net/session';
-import { Keys } from './Hud';
+import { Keys, VoiceBox } from './Hud';
 import { Btn, Icon } from './kit';
 import { THUMBS } from './thumbs';
 
@@ -52,14 +52,14 @@ export function LobbyView() {
 }
 export function Pause() {
   const solo = useStore((s) => s.solo), touch = useStore((s) => s.touch); useEffect(() => { const s = game.session as { paused?: boolean } | null; if (solo && s) { s.paused = true; return () => { s.paused = false; }; } }, [solo]);
-  return <div className="modal"><div className="sheet"><h1>Pause</h1>{!solo && <p className="lead">La partie continue pendant ce temps.</p>}<Btn kind="main" icon="play" onClick={resume}>Reprendre</Btn><Btn icon="gear" onClick={() => set({ settingsOpen: true })}>Réglages</Btn><Btn icon="door" onClick={home}>Quitter la partie</Btn>{!touch && <Keys />}</div></div>;
+  return <div className="modal"><div className="sheet"><h1>Pause</h1>{!solo && <p className="lead">La partie continue pendant ce temps.</p>}<Btn kind="main" icon="play" onClick={resume}>Reprendre</Btn><Btn icon="gear" onClick={() => set({ settingsOpen: true })}>Réglages</Btn><Btn icon="door" onClick={home}>Quitter la partie</Btn><VoiceBox />{!touch && <Keys />}</div></div>;
 }
 const NAMES = { eco: 'éco', basse: 'basse', moyenne: 'moyenne', haute: 'haute' };
 export function decorate() { const s = get(), c = document.body.classList; c.toggle('big', s.settings.big); c.toggle('lefty', s.settings.left); c.toggle('touch', s.touch); }
 export function SettingsView() {
   const s = useStore((x) => x.settings), touch = useStore((x) => x.touch), up = (p: Partial<Settings>) => { set({ settings: { ...s, ...p } }); if (p.gfx) { set({ settings: { ...get().settings, learned: null } }); game.quality(); } decorate(); };
-  const R = (id: 'sens' | 'music' | 'sound', t: string, a: number, b: number) => <label className="field">{t}<input id={id} type="range" min={a} max={b} step={0.05} value={s[id]} onInput={(e) => up({ [id]: +(e.target as HTMLInputElement).value })} /></label>, C = (id: 'invert' | 'big' | 'left', t: string) => <label className="check"><input id={id} type="checkbox" checked={s[id]} onChange={(e) => up({ [id]: (e.target as HTMLInputElement).checked })} />{t}</label>;
-  return <div className="modal above"><div className="sheet"><h1>Réglages</h1>{R('music', 'Musique', 0, 1)}{R('sound', 'Bruitages', 0, 1)}{R('sens', 'Vitesse de la caméra', 0.2, 2.5)}<label className="field">Image<select id="quality" value={s.gfx} onChange={(e) => up({ gfx: (e.target as HTMLSelectElement).value as Settings['gfx'] })}><option value="auto">Automatique ({NAMES[tier()]})</option><option value="eco">Éco, économise la batterie</option><option value="basse">Basse</option><option value="moyenne">Moyenne</option><option value="haute">Haute</option></select></label>{C('big', 'Texte plus grand')}{touch && C('left', 'Commandes pour gaucher')}{C('invert', 'Inverser haut et bas')}{document.fullscreenEnabled && <Btn onClick={() => { const d = document; void (d.fullscreenElement ? d.exitFullscreen() : d.documentElement.requestFullscreen()).catch(() => {}); }}>Plein écran</Btn>}<Btn kind="main" onClick={() => set({ settingsOpen: false })}>Fermer</Btn></div></div>;
+  const R = (id: 'sens' | 'music' | 'sound' | 'voice', t: string, a: number, b: number) => <label className="field">{t}<input id={id} type="range" min={a} max={b} step={0.05} value={s[id]} onInput={(e) => up({ [id]: +(e.target as HTMLInputElement).value })} /></label>, C = (id: 'invert' | 'big' | 'left', t: string) => <label className="check"><input id={id} type="checkbox" checked={s[id]} onChange={(e) => up({ [id]: (e.target as HTMLInputElement).checked })} />{t}</label>;
+  return <div className="modal above"><div className="sheet"><h1>Réglages</h1>{R('music', 'Musique', 0, 1)}{R('sound', 'Bruitages', 0, 1)}{!__SOLO__ && R('voice', 'Voix de l’équipe', 0, 1)}{R('sens', 'Vitesse de la caméra', 0.2, 2.5)}<label className="field">Image<select id="quality" value={s.gfx} onChange={(e) => up({ gfx: (e.target as HTMLSelectElement).value as Settings['gfx'] })}><option value="auto">Automatique ({NAMES[tier()]})</option><option value="eco">Éco, économise la batterie</option><option value="basse">Basse</option><option value="moyenne">Moyenne</option><option value="haute">Haute</option></select></label>{C('big', 'Texte plus grand')}{touch && C('left', 'Commandes pour gaucher')}{C('invert', 'Inverser haut et bas')}{document.fullscreenEnabled && <Btn onClick={() => { const d = document; void (d.fullscreenElement ? d.exitFullscreen() : d.documentElement.requestFullscreen()).catch(() => {}); }}>Plein écran</Btn>}<Btn kind="main" onClick={() => set({ settingsOpen: false })}>Fermer</Btn></div></div>;
 }
 export function Results() {
   const r = useStore((s) => s.result)!, me = useStore((s) => s.hud?.me), solo = useStore((s) => s.solo), name = useStore((s) => s.name), l = useStore((s) => s.lobby), my = solo ? name || 'Joueur' : l?.players.find((p) => p.id === get().myId)?.name, win = me?.role === r.winner;

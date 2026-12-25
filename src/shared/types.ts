@@ -24,7 +24,7 @@ export const EMOTES: { anim: Anim; label: string; dur: number }[] = [
 
 export const PHRASES = [
   'Y a drap !', 'On est ensemble.', "C'est pas moi !", 'Vieux père, pardon !', 'Tu es suspect hein !',
-  'Laisse-moi tranquille.', 'Faut pas gâter mon nom.', 'Wôyô !',
+  'Laisse-moi tranquille.', 'Faut pas gâter mon nom.', "Yashhh j'ai raté!",
 ];
 
 export interface Input { seq: number; mx: number; mz: number; run: boolean; jump: boolean }

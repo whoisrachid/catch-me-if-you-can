@@ -137,7 +137,7 @@ export class Sim {
     if (this.frozen(c) || this.phase === 'end' || p.job) return {};
     if (p.role === 'police') {
       const t = this.target(c); if (!t) return {};
-      const at: [number, number, number] = [t.b.x, 2.05 + t.b.y, t.b.z], camp = p.camp > CFG.campLimit;
+      const at: [number, number, number] = [t.b.x, 1.83 + t.b.y, t.b.z], camp = p.camp > CFG.campLimit;
       if (camp) return { use: 'Sors de la réserve d’abord', at };
       const grace = (t.p?.graceUntil ?? 0) > this.now;
       return { use: this.now < p.cool ? `Question dans ${Math.ceil(p.cool - this.now)} s` : t.checkedUntil > this.now ? 'Déjà questionné' : 'Questionner', alt: 'Attraper', at,
@@ -192,7 +192,7 @@ export class Sim {
     for (const k of [...this.checks]) {
       if (this.now < k.revealAt && this.now < k.until) continue;
       const cop = this.byId.get(k.cop)!, t = this.byId.get(k.target)!; const ok = k.answer === k.right;
-      this.say(t, k.answer < 0 ? 'Euh… je… wôyô…' : `« ${k.opts[k.answer]} »`);
+      this.say(t, k.answer < 0 ? "Yashhh j'ai raté!" : `« ${k.opts[k.answer]} »`);
       cop.frozenUntil = this.now + 0.3; t.frozenUntil = this.now + 0.7; this.checks.splice(this.checks.indexOf(k), 1);
       if (cop.p && !cop.p.bot) this.emit({ t: 'verdict', id: t.id, q: k.q, answer: k.answer < 0 ? 'Il bafouille…' : k.opts[k.answer], ok }, cop.p.key);
       if (cop.brain) cop.brain.sus.set(t.id, (cop.brain.sus.get(t.id) ?? 0) + (ok ? -25 : 58));

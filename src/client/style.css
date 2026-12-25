@@ -50,6 +50,10 @@ kbd{display:inline-grid;place-items:center;min-width:26px;height:26px;padding:0 
 .chatbox{width:min(300px,100%);display:grid;gap:4px;font-size:14px}.chatbox p{background:var(--glass);border-radius:10px;padding:4px 10px;justify-self:start;max-width:100%;overflow-wrap:anywhere}.chatbox p b{color:var(--y)}.chatbox form{pointer-events:auto}.chatbox input{height:44px;color:var(--k);background:#fff;font-size:16px}
 .wait{position:absolute;inset:0;display:grid;place-items:center;font:400 30px "Lilita One";background:var(--y)}
 
+/* — voix — */
+.speak{display:flex;flex-wrap:wrap;gap:5px}.speak span{display:flex;align-items:center;gap:5px;background:var(--glass);border-radius:10px;padding:3px 9px 3px 6px;font-size:14px;max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.speak .tx{background:var(--g)}.touch .speak{flex-direction:column;align-items:flex-start;max-width:130px}.btn.live{background:#fff;color:var(--k)}.btn.live.tx{background:#3fd584;box-shadow:0 0 0 4px rgba(63,213,132,.4)}.tag.talk{box-shadow:0 0 0 3px #fff}
+.voicebox{display:grid;gap:5px;border-top:2px solid #ece4d3;padding-top:8px}.voicebox button{display:flex;align-items:center;gap:8px;background:#ece4d3;border-radius:11px;min-height:42px;padding:4px 12px}.voicebox em{margin-left:auto;font-style:normal;font-size:14px;color:#7a7363}.voicebox .off{opacity:.6}
+
 /* — bulles et noms au-dessus des personnages — */
 .bubble,.tag,.marker{position:absolute;left:0;top:0;white-space:nowrap;transform-origin:50% 100%;will-change:transform}.bubble{background:#fff;border-radius:13px;padding:3px 11px;font-weight:800;font-size:14px;box-shadow:0 2px 8px rgba(0,0,0,.25)}.tag{font-size:13px;font-weight:800;padding:0 9px;border-radius:8px;color:#fff}.tag.mate{background:var(--g)}.tag.far{width:9px;height:9px;padding:0;border-radius:50%;opacity:.85}.tag.cop{background:var(--b)}.tag.alert{background:var(--r);font:400 28px/1.15 "Lilita One";padding:0 13px;border-radius:50%}.marker{width:11px;height:11px;border-radius:50%;background:var(--y);box-shadow:0 0 0 3px rgba(23,23,28,.7)}
 

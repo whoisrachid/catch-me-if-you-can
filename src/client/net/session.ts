@@ -7,7 +7,7 @@ import { Decoder, packInputs, type Wire } from '../../shared/codec';
 import { Sim, type Seat } from '../../shared/sim/sim';
 import type { Action, GameEvent, Input, Result, Role, Snap } from '../../shared/types';
 
-export interface Handlers { lobby(l: Lobby, me: string): void; snap(s: Snap): void; events(e: GameEvent[]): void; result(r: Result): void; chat(m: ChatMsg): void; note(t: string): void; status(s: 'lost' | 'back' | 'closed'): void }
+export interface Handlers { lobby(l: Lobby, me: string): void; snap(s: Snap): void; events(e: GameEvent[]): void; result(r: Result): void; chat(m: ChatMsg): void; voice(id: number, b: Uint8Array): void; note(t: string): void; status(s: 'lost' | 'back' | 'closed'): void }
 /** Le jeu parle toujours à une « session », qu'elle soit en ligne ou locale. */
 export interface Session { input(l: Input[]): void; act(a: Action): void; tick(dt: number): void; leave(): void; send(type: string, data?: unknown): void }
 
@@ -41,13 +41,14 @@ export class OnlineSession implements Session {
     if (__SOLO__) throw new Error('version sans serveur');
     const { Client } = await import('@colyseus/sdk'); const c = new Client(base()), o = { name: opt.name, look: opt.look, isPrivate: opt.isPrivate };
     const r = how === 'quick' ? await c.joinOrCreate('woyo', o) : how === 'create' ? await c.create('woyo', o) : await c.joinById(opt.code!, o);
-    r.onMessage('lobby', (l: Lobby) => h.lobby(l, r.sessionId)); const dec = new Decoder(); r.onMessage('s', (w: Wire) => h.snap(dec.decode(w))); r.onMessage('ev', (e: GameEvent[]) => h.events(e)); r.onMessage('result', (x: Result) => h.result(x)); r.onMessage('chat', (m: ChatMsg) => h.chat(m)); r.onMessage('note', (t: string) => h.note(t));
+    r.onMessage('lobby', (l: Lobby) => h.lobby(l, r.sessionId)); const dec = new Decoder(); r.onMessage('s', (w: Wire) => h.snap(dec.decode(w))); r.onMessage('ev', (e: GameEvent[]) => h.events(e)); r.onMessage('result', (x: Result) => h.result(x)); r.onMessage('chat', (m: ChatMsg) => h.chat(m)); r.onMessage('v', ([id, b]: [number, Uint8Array]) => h.voice(id, b)); r.onMessage('note', (t: string) => h.note(t));
     r.onDrop(() => h.status('lost')); r.onReconnect(() => h.status('back')); r.onLeave(() => h.status('closed'));
     return new OnlineSession(r);
   }
   input(l: Input[]) { this.room.send('in', packInputs(l)); }
   act(a: Action) { this.room.send('act', a); }
-  send(t: string, d?: unknown) { this.room.send(t, d); }
+  /** Sur une connexion saturée, on sacrifie la voix plutôt que le jeu. */
+  send(t: string, d?: unknown) { if (t === 'v' && ((this.room.connection.transport as any)?.ws?.bufferedAmount ?? 0) > 12000) return; this.room.send(t, d); }
   tick() {}
   leave() { this.room.removeAllListeners(); void this.room.leave(); }
 }

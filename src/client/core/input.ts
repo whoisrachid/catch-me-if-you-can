@@ -1,17 +1,18 @@
 import { get, set } from './store';
 import { audio } from './audio';
+import { voice } from './voice';
 import type { Action } from '../../shared/types';
 
 /** Clavier, souris et tactile. On lit la position des touches : ZQSD et WASD marchent tous les deux. */
 export class Controls {
   keys = new Set<string>(); yaw = 0; pitch = 0.18; joy = { x: 0, y: 0 }; touchRun = false; jumpAt = 0; aim = false; private dragging = false; private pausedAt = 0; locked = false; act: (a: Action) => void = () => {};
   constructor(private el: HTMLElement) {
-    addEventListener('keydown', (e) => this.key(e)); addEventListener('keyup', (e) => { this.keys.delete(e.code); if (e.code === 'Tab') set({ board: false }); }); addEventListener('blur', () => { this.keys.clear(); set({ board: false }); });
+    addEventListener('keydown', (e) => this.key(e)); addEventListener('keyup', (e) => { this.keys.delete(e.code); if (e.code === 'KeyC' && !get().solo) void voice.hold(false); if (e.code === 'Tab') set({ board: false }); }); addEventListener('blur', () => { this.keys.clear(); if (!get().touch && get().mic === 'on') void voice.hold(false); set({ board: false }); });
     el.addEventListener('mousedown', (e) => { if (get().screen !== 'game' || get().touch) return; audio.unlock(); if (e.button === 2) this.aim = true; else if (e.button === 0) { this.dragging = true; this.grab(); } });
     addEventListener('mouseup', (e) => { if (e.button === 2) this.aim = false; else this.dragging = false; }); el.addEventListener('contextmenu', (e) => e.preventDefault());
     addEventListener('touchstart', () => { if (!get().touch) set({ touch: true }); }, { passive: true }); addEventListener('keydown', (e) => { if (get().touch && e.code.startsWith('Key') && (e.target as HTMLElement)?.tagName !== 'INPUT') set({ touch: false }); });
     addEventListener('mousemove', (e) => { if (get().screen === 'game' && (this.locked || this.dragging)) this.look(e.movementX, e.movementY); });
-    document.addEventListener('pointerlockchange', () => { const l = document.pointerLockElement === el; if (this.locked && !l && get().screen === 'game' && !get().typing && !get().result && !get().panel && !get().paused) { this.pausedAt = performance.now(); set({ paused: true }); } this.locked = l; });
+    document.addEventListener('pointerlockchange', () => { const l = document.pointerLockElement === el; if (this.locked && !l && get().screen === 'game' && !get().typing && !get().result && !get().panel && !get().paused && get().mic !== 'ask') { this.pausedAt = performance.now(); set({ paused: true }); } this.locked = l; });
   }
   look(dx: number, dy: number, k = 1) { const s = get().settings, v = 0.0024 * s.sens * k * (this.aim ? 0.5 : 1); this.yaw -= Math.max(-200, Math.min(200, dx)) * v; this.pitch = Math.max(-0.75, Math.min(1.05, this.pitch + dy * v * (s.invert ? -1 : 1))); }
   /** Capture la souris ; si le navigateur refuse, on tourne la caméra en glissant. */
@@ -23,6 +24,7 @@ export class Controls {
     if (e.code === 'Escape') { if (performance.now() - this.pausedAt < 300) return; this.pausedAt = performance.now(); this.release(); set({ paused: !s.paused, panel: null, settingsOpen: false }); return; } if (s.paused || s.result) return; this.keys.add(e.code); const n = /^(Digit|Numpad)([1-8])$/.exec(e.code);
     if (n) { const i = +n[2] - 1; if (s.hud?.me?.q) { if (i < 3) this.act({ a: 'answer', i }); } else if (s.panel === 'phrases') { this.act({ a: 'phrase', i }); set({ panel: null }); } else { this.act({ a: 'emote', i }); set({ panel: null }); } }
     else if (e.code === 'KeyE') this.act({ a: 'use' }); else if (e.code === 'KeyF') this.act({ a: 'alt' }); else if (e.code === 'Space') this.jumpAt = performance.now(); else if (e.code === 'Tab') set({ board: true });
+    else if (e.code === 'KeyC' && !s.solo) void voice.hold(true);
     else if (e.code === 'KeyT') set({ panel: s.panel === 'emotes' ? null : 'emotes' }); else if (e.code === 'KeyV') set({ panel: s.panel === 'phrases' ? null : 'phrases' }); else if (e.code === 'Enter' && !s.solo) { e.preventDefault(); set({ typing: true, panel: null }); this.release(); }
   }
   /** Direction voulue dans le monde, selon l'orientation de la caméra. */

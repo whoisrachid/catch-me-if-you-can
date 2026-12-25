@@ -5,6 +5,9 @@ import type { Anim } from '../../shared/types';
 import { cheap } from './lod';
 import { FAB, fabricAtlas } from './textures';
 
+/** Taille générale des personnages par rapport au décor. */
+export const SIZE = 0.88;
+
 /* ————— Squelette ————— */
 const BONES: [string, string | null, number, number, number][] = [
   ['root', null, 0, 0, 0], ['hips', 'root', 0, 0.62, 0], ['spine', 'hips', 0, 0.1, 0], ['chest', 'spine', 0, 0.18, 0], ['head', 'chest', 0, 0.22, 0],
@@ -226,12 +229,12 @@ export class CharacterView {
   rebuild() {
     const look = this.look; if (this.mesh) { this.group.remove(this.mesh); this.mesh.skeleton.dispose(); }
     const D = lookData(look); this.mesh = new THREE.SkinnedMesh(build(look, this.far ? FAR : NEAR), material()); this.mesh.castShadow = true; this.mesh.receiveShadow = true; this.mesh.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0.9, 0), 1.5);
-    const inv = ABS.map((a) => new THREE.Matrix4().makeTranslation(-a.x, -a.y, -a.z)); this.mesh.bind(new THREE.Skeleton(this.bones, inv), new THREE.Matrix4()); this.group.add(this.mesh); this.group.scale.setScalar(D.h ?? 1);
+    const inv = ABS.map((a) => new THREE.Matrix4().makeTranslation(-a.x, -a.y, -a.z)); this.mesh.bind(new THREE.Skeleton(this.bones, inv), new THREE.Matrix4()); this.group.add(this.mesh); this.group.scale.setScalar((D.h ?? 1) * SIZE);
   }
   /** `speed` en m/s sert à caler le pas sur la distance parcourue : les pieds ne glissent pas. */
   update(dt: number, anim: Anim, speed: number) {
     this.t += dt; this.anim = anim; const D = lookData(this.look), slow = this.look >> 2 === 2;
-    if (anim === 'walk') this.stride += dt * Math.max(1, speed) * 4.4; else if (anim === 'run') this.stride += dt * Math.max(2, speed) * 2.9;
+    if (anim === 'walk') this.stride += dt * Math.max(1, speed) * (4.4 / SIZE); else if (anim === 'run') this.stride += dt * Math.max(2, speed) * (2.9 / SIZE);
     const p = poseFor(anim, this.t, this.stride, slow), k = 1 - Math.exp(-dt * (anim === 'run' || anim === 'dance' ? 26 : 14)); const seat = p.r._y?.[0] ?? 0;
     for (let i = 1; i < 17; i++) { const r = p.r[BONES[i][0]], b = this.bones[i].rotation; b.x += ((r?.[0] ?? 0) - b.x) * k; b.y += ((r?.[1] ?? 0) - b.y) * k; b.z += ((r?.[2] ?? 0) - b.z) * k; }
     this.y += (p.y + seat - this.y) * k; this.bones[1].position.y = 0.62 + this.y;
