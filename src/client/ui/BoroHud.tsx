@@ -31,7 +31,7 @@ export function BoroHud({ h, m }: { h: H; m: Me }) {
     {typing && touch && <ChatBox />}
     <div className="view">{h.ph === 'mix' && <div className="intro"><b>{Math.ceil(h.left)}</b><p>{h.left > 2 ? 'Boro d’enjaillement' : 'Tenez-vous bien !'}</p></div>}</div>
     {touch && typing ? null : touch && panel ? <div className="sheetrow"><Panel /></div> : <div className="bottom">
-      <div className="left">{!solo && <Speakers />}{touch ? <Stick /> : <>{!solo && <ChatBox />}{h.ph === 'mix' && <Keys boro />}</>}</div>
+      <div className="left">{!solo && <Speakers />}{touch ? <Stick /> : <>{!solo && <ChatBox />}{h.ph === 'mix' && <Keys mini="boro" />}</>}</div>
       <div className="slot">{Z.hang >= 0 ? <button type="button" className="do climb" onPointerDown={() => act({ a: 'use' })}>{!touch && <Key k="Espace" />}<span>Remonte ! Tape vite<i><u style={{ width: `${Z.hang * 100}%` }} /></i></span></button> : Z.rank ? <button type="button" className="do soft" onClick={() => set({ paused: true })}>{!touch && <Key k="Échap" />}Quitter</button> : !touch && <><button type="button" className={`do ${Z.dance ? 'soft' : ''}`} onClick={() => act({ a: 'use' })}><Key k="E" />{Z.dance ? 'Tu danses' : 'Danser'}</button><button type="button" className={`do red ${m.cool > 0 || off ? 'wait2' : ''}`} onClick={() => act({ a: 'alt' })}><Key k="F" />{ready ? 'Méga pousse' : 'Pousser'}</button></>}</div>
       <div className="right">{touch ? !Z.rank && <BoroPad m={m} ready={ready} solo={solo} /> : panel ? <Panel /> : null}</div>
     </div>}
@@ -47,4 +47,5 @@ export function BoroBoard({ h, m }: { h: H; m: Me }) {
   const touch = useStore((s) => s.touch);
   return <div className="modal" onClick={() => set({ board: false })}><div className="sheet"><h1>{h.alive} à bord sur {h.total}</h1><p className="lead">Le dernier sur le toit gagne. Au terminus, c’est la meilleure ambiance.</p><dl><dt>Encore sur le toit</dt><dd>{[...(m.boro!.rank ? [] : ['Toi']), ...m.mates.map(([, n]) => n)].join(', ')}</dd></dl>{touch && <Btn kind="main" onClick={() => set({ board: false })}>Fermer</Btn>}</div></div>;
 }
+/** Ce que le menu dit de chaque minijeu. */
 export const BORO_RULES = ['Cours du côté de la flèche quand le bus tourne ou freine.', 'Saute sur les dos d’âne, évite les branches.', 'Danse pour remplir l’ambiance : pleine, elle déclenche la méga pousse.', 'Si tu glisses, tu peux remonter une seule fois.'];

@@ -88,3 +88,7 @@ body.lefty .zone.move{left:auto;right:0}body.lefty .zone.aim{right:auto;left:0}b
 @media(max-height:520px) and (min-width:560px){.body.boro{grid-template-columns:1fr 1fr;column-gap:16px}.body.boro .modes{grid-column:1/-1}.body.boro .borocard{grid-row:span 3;aspect-ratio:16/9}.modes button{min-height:44px}}
 @media(max-height:340px){.boropad .btn{width:46px;height:46px;min-height:46px}.boropad{grid-template-columns:46px 46px;gap:6px}}
 @media(max-width:350px){.boro .chip span{font-size:11px}.boro .chip>.ic{width:18px;height:18px}.boro .chip{gap:4px;padding-inline:5px}.modes button{gap:6px;padding-inline:7px}.modes b{font-size:14px}.modes .ic{width:20px;height:20px}}
+
+.modes{grid-template-columns:repeat(3,minmax(0,1fr))}.modes button{flex-direction:column;gap:3px;text-align:center;padding:8px 5px;min-height:74px}.modes b{font-size:16px}.score .dbl{color:var(--y);font-weight:800}.msg.order.mine{background:#15854a;color:#fff}.msg.order.mine.hot{background:var(--r)}.tag.holder{background:var(--y);color:var(--k)}
+@media(max-height:520px) and (min-width:560px){.modes button{flex-direction:row;min-height:44px;gap:8px;padding:4px 8px;justify-content:center}}
+@media(max-width:350px){.modes b{font-size:14px}.modes button{padding-inline:4px}}

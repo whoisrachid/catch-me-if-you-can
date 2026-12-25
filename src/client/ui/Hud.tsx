@@ -6,6 +6,7 @@ import { game, send } from '../actions';
 import { get, set, useStore, type State } from '../core/store';
 import { voice } from '../core/voice';
 import { BoroBoard, BoroHud } from './BoroHud';
+import { GarbaBoard, GarbaHud } from './GarbaHud';
 import { Btn, Icon, Key, act, clock } from './kit';
 
 type H = NonNullable<State['hud']>;
@@ -24,7 +25,7 @@ function goal(h: H, m: Me, touch: boolean) {
 
 export function Hud() {
   const h = useStore((s) => s.hud), touch = useStore((s) => s.touch), panel = useStore((s) => s.panel), verdict = useStore((s) => s.verdict), intro = useStore((s) => s.intro), plan = useStore((s) => s.plan), typing = useStore((s) => s.typing), solo = useStore((s) => s.solo);
-  if (!h?.me) return <div className="wait">C’est parti…</div>; if (h.boro) return <BoroHud h={h} m={h.me} />;
+  if (!h?.me) return <div className="wait">C’est parti…</div>; if (h.boro) return <BoroHud h={h} m={h.me} />; if (h.garba) return <GarbaHud h={h} m={h.me} />;
   const m = h.me, cop = m.role === 'police', big = performance.now() - intro < 3600, sheet = !!m.q || !!panel;
   return <div className={`hud ${cop ? 'cop' : 'cam'}`}>
     <div className="top">
@@ -80,7 +81,7 @@ export function ChatBox() {
 }
 /** L'aide clavier ne reste que le temps de la mise en place. On la retrouve dans le menu Pause. */
 function Help() { const mix = useStore((s) => s.hud?.ph === 'mix'); return mix ? <Keys /> : null; }
-export const Keys = ({ boro }: { boro?: boolean }) => { const solo = useStore((s) => s.solo); return <div className="keys">{([['ZQSD', 'Bouger'], ...(boro ? [] : [['Maj', 'Courir']]), ['Espace', 'Sauter'], ['E', boro ? 'Danser' : 'Agir'], ...(boro ? [['F', 'Pousser']] : []), ['T', 'Émotes'], ['V', 'Phrases'], ['Tab', 'Joueurs'], ...(solo ? [] : [['Entrée', 'Chat'], ['C', 'Parler']])] as [string, string][]).map(([k, t]) => <span key={k}><Key k={k} />{t}</span>)}</div>; };
+export const Keys = ({ mini }: { mini?: string | null }) => { const solo = useStore((s) => s.solo); return <div className="keys">{([['ZQSD', 'Bouger'], ...(mini ? [] : [['Maj', 'Courir']]), ['Espace', 'Sauter'], ['E', mini === 'boro' ? 'Danser' : mini ? 'Manger' : 'Agir'], ...(mini ? [['F', mini === 'boro' ? 'Pousser' : 'Arracher']] : []), ['T', 'Émotes'], ['V', 'Phrases'], ['Tab', 'Joueurs'], ...(solo ? [] : [['Entrée', 'Chat'], ['C', 'Parler']])] as [string, string][]).map(([k, t]) => <span key={k}><Key k={k} />{t}</span>)}</div>; };
 
 /** Plan des salles : il montre les lieux et toi, jamais les équipes. */
 function Plan({ m: me }: { m: Me }) {
@@ -116,7 +117,7 @@ function Pad({ cop }: { cop: boolean }) {
 }
 
 export function Board() {
-  const h = useStore((s) => s.hud), touch = useStore((s) => s.touch); if (!h?.me) return null; const m = h.me; if (h.boro) return <BoroBoard h={h} m={m} />;
+  const h = useStore((s) => s.hud), touch = useStore((s) => s.touch); if (!h?.me) return null; const m = h.me; if (h.boro) return <BoroBoard h={h} m={m} />; if (h.garba) return <GarbaBoard h={h} m={m} />;
   return <div className="modal" onClick={() => set({ board: false })}><div className="sheet"><h1>{h.alive} libre{h.alive > 1 ? 's' : ''}, {h.pris.length} en cage</h1><p className="lead">{m.role === 'police' ? `Mets-en ${h.total - h.quota + 1} en cage pour gagner.` : `Il faut ${h.quota} Caméléon${h.quota > 1 ? 's' : ''} libre${h.quota > 1 ? 's' : ''} à la fin.`}</p>
     <dl><dt>Limiers</dt><dd>{h.cops.map(([, n]) => n).join(', ')}</dd>{m.role === 'faux' && <><dt>Tes complices</dt><dd>{m.mates.length ? m.mates.map(([, n]) => n).join(', ') : 'Tu es seul sur ce coup !'}</dd></>}<dt>En cage</dt><dd>{h.pris.length ? h.pris.join(', ') : 'Personne pour l’instant'}</dd>{m.clues.length > 0 && <><dt>Kpakpato</dt><dd>{m.clues.join('. ')}.</dd></>}</dl><VoiceBox />{touch && <Btn kind="main" onClick={() => set({ board: false })}>Fermer</Btn>}</div></div>;
 }

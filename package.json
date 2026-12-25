@@ -14,7 +14,7 @@
     "build:solo": "vite build --mode solo",
     "start": "node dist/server/index.js",
     "test:ui": "vite build --mode solo && tsx tests/ui.test.ts",
-    "test": "tsx tests/sim.test.ts && tsx tests/boro.test.ts && tsx tests/online.test.ts"
+    "test": "tsx tests/sim.test.ts && tsx tests/boro.test.ts && tsx tests/garba.test.ts && tsx tests/online.test.ts"
   },
   "dependencies": {
     "@colyseus/core": "^0.18.30",

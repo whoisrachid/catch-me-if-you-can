@@ -2,7 +2,7 @@ import { DT } from '../config';
 import { Rng } from '../rng';
 import { EMOTES, FLAG, PHRASES, animId, type Action, type Anim, type Body, type GameEvent, type Input, type Me, type Result, type Snap } from '../types';
 import type { Seat } from '../sim/sim';
-import { B, ROOF, forceAt, makeRoad, obstacleZ, offRoof, stepRoof, type RoadEv } from './road';
+import { B, BORO, ROOF, forceAt, makeRoad, obstacleZ, offRoof, stepRoof, type RoadEv } from './road';
 
 interface Rider {
   id: number; key: string; name: string; bot: boolean; human: boolean; look: number; b: Required<Body>; seq: number; queue: Input[]; last: Input | null; p: { role: 'faux' };
@@ -84,7 +84,7 @@ export class BoroSim {
     const n = this.alive.length, humans = this.riders.some((c) => c.human && !c.bot && !c.out), had = this.riders.some((c) => c.human && !c.bot); let why = '';
     if (n <= 1 && this.riders.length > 1) why = 'est le dernier sur le toit !'; else if (T >= B.wait + B.time) why = 'a mis la meilleure ambiance jusqu’au terminus !'; else if (had && !humans) { this.ended ||= T; if (T - this.ended > 4 && !this.rushing) { /* plus aucun vrai joueur : les bots finissent la course d'un coup, le gagnant est le vrai */ this.rushing = true; for (let k = 0; k < 6000 && !this.result; k++) this.tick(); this.tickN += this.tickN % 2; this.out = []; return; } }
     if (!why) return; const L = this.ranked(), w = L[0];
-    this.result = { winner: 'faux', reason: `${w.name} ${why}`, survivors: n, faux: this.riders.length, arrests: 0, escapes: 0, boro: { winner: w.id, order: L.map((c) => ({ id: c.id, name: c.name, style: Math.round(c.total), pushes: c.pushes, time: Math.max(0, Math.round((c.out || T) - B.wait)) })) }, scores: [] };
+    this.result = { winner: 'faux', reason: `${w.name} ${why}`, survivors: n, faux: this.riders.length, arrests: 0, escapes: 0, mini: { kind: BORO, winner: w.id, order: L.map((c) => ({ id: c.id, name: c.name, val: `${Math.max(0, Math.round((c.out || T) - B.wait))} s` })), star: [...L].sort((a, b) => b.total - a.total).find((c) => c.total > 0)?.name }, scores: [] };
   }
 
   /** Les bots voient la même route que les joueurs, avec un temps de réaction et des erreurs. */

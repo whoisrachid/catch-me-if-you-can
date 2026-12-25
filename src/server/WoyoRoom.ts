@@ -6,8 +6,7 @@ import { GUIDE_LOOK } from '../shared/looks';
 import { MAPS } from '../shared/maps';
 import { BOT_NAMES, cleanName, cleanText, type JoinOpts, type Lobby, type LobbyPlayer } from '../shared/protocol';
 import { VOICE_BYTES, VOICE_SPEAKERS } from '../shared/voice';
-import { BORO, BORO_NAME } from '../shared/boro/road';
-import { BoroSim } from '../shared/boro/sim';
+import { MINIS, isMini, newMini, type MiniSim } from '../shared/minis';
 import { Sim, type Seat } from '../shared/sim/sim';
 
 const LETTERS = 'ABCDEFGHJKLMNPRSTUVWXYZ';
@@ -21,7 +20,7 @@ export class WoyoRoom extends Room {
   private host = ''; private isPrivate = false; private map = 'musee'; private fill = 8;
   /** Voix : qui écoute, et quand chacun a parlé pour la dernière fois. Rien n'est conservé. */
   private hears = new Set<string>(); private spoke = new Map<string, { at: number; budget: number; told: number }>();
-  private phase: Lobby['state'] = 'lobby'; private count = 0; private sim: Sim | BoroSim | null = null; private acc = 0; private endIn = 0;
+  private phase: Lobby['state'] = 'lobby'; private count = 0; private sim: Sim | MiniSim | null = null; private acc = 0; private endIn = 0;
   /** Manches jouées comme policier : chacun son tour, bots compris. */
   private turns = new Map<string, number>(); private chars = new CharEncoder(); private enc = new Map<string, ClientEncoder>();
 
@@ -31,7 +30,7 @@ export class WoyoRoom extends Room {
     const on = (t: string, f: (c: Client, p: LobbyPlayer & { chatAt: number }, m: any) => void) => this.onMessage(t, (c: Client, m: any) => { const p = this.players.get(c.sessionId); if (p) f(c, p, m); });
     on('ready', (_, p, m) => { if (this.phase === 'lobby') { p.ready = !!m; this.sync(); } });
     on('look', (_, p, m) => { p.look = okLook(m); this.sync(); });
-    on('opts', (c, _, m) => { if (c.sessionId !== this.host || this.phase !== 'lobby') return; if (typeof m?.map === 'string' && (m.map === BORO || Object.hasOwn(MAPS, m.map))) { this.map = m.map; void this.setMetadata({ map: m.map === BORO ? BORO_NAME : MAPS[m.map].name }); } if (Number.isInteger(m?.fill)) this.fill = Math.max(0, Math.min(CFG.maxPlayers, m.fill)); this.sync(); });
+    on('opts', (c, _, m) => { if (c.sessionId !== this.host || this.phase !== 'lobby') return; if (typeof m?.map === 'string' && (isMini(m.map) || Object.hasOwn(MAPS, m.map))) { this.map = m.map; void this.setMetadata({ map: isMini(m.map) ? MINIS[m.map as keyof typeof MINIS] : MAPS[m.map].name }); } if (Number.isInteger(m?.fill)) this.fill = Math.max(0, Math.min(CFG.maxPlayers, m.fill)); this.sync(); });
     on('start', (c) => { if (c.sessionId === this.host) this.tryStart(c); });
     on('in', (c, _, m) => { this.sim?.input(c.sessionId, unpackInputs(m)); });
     on('act', (c, _, m) => { if (m && typeof m === 'object') this.sim?.act(c.sessionId, m); });
@@ -85,7 +84,7 @@ export class WoyoRoom extends Room {
     const seats: Seat[] = [...this.players.values()].map((p) => ({ key: p.id, name: p.name, bot: !p.online, look: p.look, turns: this.turns.get(p.id) ?? 0 }));
     const used = new Set(seats.map((s) => s.name)), names = BOT_NAMES.filter((n) => !used.has(n));
     for (let i = 0; seats.length < this.fill; i++) seats.push({ key: 'bot' + i, name: names[i % names.length], bot: true, look: randomInt(GUIDE_LOOK), turns: this.turns.get('bot' + i) ?? 0 });
-    this.sim = this.map === BORO ? new BoroSim(seats, randomInt(2 ** 31)) : new Sim(MAPS[this.map], seats, randomInt(2 ** 31)); for (const c of this.sim.cops) this.turns.set(c.p!.key, (this.turns.get(c.p!.key) ?? 0) + 1); this.chars = new CharEncoder(); this.enc.clear(); this.phase = 'game'; this.endIn = 0; this.sync();
+    this.sim = isMini(this.map) ? newMini(this.map, seats, randomInt(2 ** 31)) : new Sim(MAPS[this.map], seats, randomInt(2 ** 31)); for (const c of this.sim.cops) this.turns.set(c.p!.key, (this.turns.get(c.p!.key) ?? 0) + 1); this.chars = new CharEncoder(); this.enc.clear(); this.phase = 'game'; this.endIn = 0; this.sync();
   }
 
   private update(dt: number) {

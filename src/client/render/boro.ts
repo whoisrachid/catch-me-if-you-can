@@ -4,12 +4,13 @@ import { B, ROOF, forceAt, obstacleZ, type RoadEv } from '../../shared/boro/road
 import type { Profile } from '../core/quality';
 import { CharacterView } from './character';
 import { Builder } from './geo';
+import { palm, passer } from './street';
 
 const ROAD = -2.9, LEN = 48, COUNT = 5, SKY = '#8fd3f7';
 /** Enseignes inventées : aucune vraie marque. */
 const SIGNS = ['MAQUIS ON DIT QUOI', 'GARBADROME', 'ALLOCO 24H/24', 'COIFFURE LA CLASSE', 'CHEZ TANTIE', 'KIOSQUE À CAFÉ', 'PNEUS ET SOURIRES', 'BOUTIQUE ON EST LÀ'];
-const SW = 512, SH = 96;
-function atlas(rows: [text: string, bg: string, fg: string][]) {
+export const SW = 512, SH = 96;
+export function atlas(rows: [text: string, bg: string, fg: string][]) {
   const c = document.createElement('canvas'); c.width = SW; c.height = SH * rows.length; const g = c.getContext('2d')!;
   rows.forEach(([t, bg, fg], i) => { g.fillStyle = bg; g.fillRect(0, i * SH, SW, SH); g.fillStyle = fg; g.textAlign = 'center'; g.textBaseline = 'middle'; let s = 66; do g.font = `${s}px "Lilita One", sans-serif`; while (g.measureText(t).width > SW - 36 && (s -= 3) > 20); g.fillText(t, SW / 2, i * SH + SH / 2 + 3); });
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
@@ -73,12 +74,11 @@ export class BoroWorld {
     }
     for (const k of [-1, 1]) for (let i = 0; i < 3; i++) {
       const z = -LEN / 2 + 5 + i * 16 + R(i + 60 + k) * 3, x = X + k * 8.1, t = Math.floor(R(i * 7 + 80 + k * 3) * 3);
-      if (t === 0) { b.cyl(0.13, 0.2, 5.4, '#a5764a', x, y + 2.8, z, [0, 0, k * 0.07], 7); for (let a = 0; a < 7; a++) { const g = (a / 7) * Math.PI * 2; b.add(new THREE.ConeGeometry(0.34, 2.3, 4), a % 2 ? '#2f8f3a' : '#49b857', x - k * 0.2 + Math.cos(g) * 1, y + 5.35, z + Math.sin(g) * 1, [Math.sin(g) * 1.85, 0, -Math.cos(g) * 1.85], [1, 1, 0.35]); } b.add(new THREE.IcosahedronGeometry(0.22, 0), '#7a4a2a', x - k * 0.2, y + 5.2, z + 0.25); }
+      if (t === 0) palm(b, x, y, z, k);
       else if (t === 1) { b.cyl(0.05, 0.05, 2.3, '#fff', x, y + 1.2, z, undefined, 6).add(new THREE.ConeGeometry(1.25, 0.6, 8), ['#e8443a', '#ff8a1f', '#12875a'][i], x, y + 2.5, z).cyl(0.5, 0.5, 0.07, '#fff6e2', x, y + 0.9, z, undefined, 10); for (const q of [-0.85, 0.85]) b.box(0.42, 0.08, 0.42, '#2f6fde', x, y + 0.62, z + q).box(0.42, 0.5, 0.07, '#2f6fde', x, y + 0.88, z + q * 1.2); }
       else { const gx = X + k * 5.9; b.box(1.9, 1.75, 4.4, '#ffd23f', gx, y + 1.35, z).box(1.94, 0.3, 4.44, '#1a936f', gx, y + 0.95, z).box(1.96, 0.62, 3.5, '#24364a', gx, y + 1.72, z - 0.1).box(1.6, 0.35, 2.4, '#8a5530', gx, y + 2.42, z); for (const a of [-0.9, 0.9]) for (const e of [-1.4, 1.4]) b.cyl(0.36, 0.36, 0.2, '#17171c', gx + a, y + 0.36, z + e, [0, 0, Math.PI / 2], 9); }
     }
-    const skin = ['#6b4226', '#8a5530', '#5a3520'], cloth = ['#e8443a', '#ffc928', '#2f6fde', '#12875a', '#fff', '#ff8a1f', '#8a3ffc'];
-    for (let i = 0; i < 16; i++) { const k = i % 2 ? 1 : -1, x = X + k * (7.7 + R(i + 100) * 2.6), z = -LEN / 2 + (i + R(i + 120)) * (LEN / 16), c = cloth[i % 7], p = skin[i % 3], up = R(i + 140) < 0.6; b.cyl(0.17, 0.23, 0.72, c, x, y + 0.98, z, undefined, 6).cyl(0.16, 0.16, 0.5, '#2b3350', x, y + 0.4, z, undefined, 6).add(new THREE.IcosahedronGeometry(0.23, 1), p, x, y + 1.56, z).add(new THREE.IcosahedronGeometry(0.2, 0), '#17171c', x, y + 1.68, z); for (const q of [-1, 1]) b.cyl(0.055, 0.055, 0.55, p, x, y + (up ? 1.55 : 1.05), z + q * 0.3, [q * (up ? 0.5 : -0.25), 0, 0], 5); }
+    for (let i = 0; i < 16; i++) { const k = i % 2 ? 1 : -1; passer(b, X + k * (7.7 + R(i + 100) * 2.6), y, -LEN / 2 + (i + R(i + 120)) * (LEN / 16), i, R(i + 140) < 0.6); }
     return { b, s };
   }
 

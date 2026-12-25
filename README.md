@@ -35,3 +35,7 @@ Tout le monde est sur le toit d'un bus lancé dans la ville. Le dernier à bord 
 
 C'est un jeu : dans la vraie vie, monter sur le toit d'un bus tue.
 
+## Minijeu : Le dernier garba
+Un seul plat d'attiéké thon, 60 bouchées, 2 minutes au maximum. Il faut s'arrêter pour manger ; arracher le plat donne une bouchée et un élan. Les 10 dernières comptent double.
+- Règles et réglages : `src/shared/garba/`. Décor : `src/client/render/garba.ts`. Interface : `src/client/ui/GarbaHud.tsx`. Équilibre : `npx tsx tests/garba.test.ts`.
+- La liste des minijeux est dans `src/shared/minis.ts`.

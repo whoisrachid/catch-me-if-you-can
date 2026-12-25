@@ -1,10 +1,11 @@
 import type { RoadEv } from './boro/road';
+import type { Plate } from './garba/yard';
 export type Role = 'faux' | 'police';
 
 export const ANIMS = [
   'idle', 'walk', 'run', 'jump', 'look', 'read', 'sit', 'sitread', 'eat', 'talk', 'dance', 'wave', 'laugh',
   'phone', 'panic', 'angry', 'point', 'surprise', 'sleep', 'arrest', 'arrested', 'control', 'cheer', 'photo', 'shop',
-  'sad', 'pick', 'listen',
+  'sad', 'pick', 'listen', 'carry', 'carryrun', 'gobble',
 ] as const;
 export type Anim = (typeof ANIMS)[number];
 export const animId = (a: Anim) => ANIMS.indexOf(a);
@@ -51,6 +52,8 @@ export interface Me extends Body {
   cool: number; camp: number; clues: string[]; frozen: boolean;
   /** Boro : danse en cours, remontée (de 0 à 1, -1 si on ne pend pas), prise déjà utilisée, place finale. */
   boro?: { dance: boolean; hang: number; used: boolean; rank: number };
+  /** Garba : a le plat, mange, danse, piment jusqu'à, points, place, secondes avant que la tantie s'en mêle. */
+  garba?: { has: boolean; dash: number; eat: boolean; dance: boolean; hot: number; score: number; rank: number; share: number };
 }
 
 export type Phase = 'mix' | 'play' | 'end';
@@ -62,6 +65,7 @@ export interface Snap {
   dark: boolean; cell: boolean; alarm: boolean; dance: boolean; alive: number; quota: number; sealed: boolean; pris: string[]; total: number; errs: number; maxErrs: number;
   cops: [number, string][];
   /** Boro : ce qui arrive sur la route. */ boro?: { ev: RoadEv[] };
+  /** Garba : bouchées restantes, plat, piments disponibles, classement. */ garba?: { left: number; plate: Plate; pims: boolean[]; top: [number, number][] };
   me: Me | null;
 }
 export const STRIDE = 8;
@@ -74,4 +78,4 @@ export type GameEvent =
   | { t: 'verdict'; id: number; q: string; answer: string; ok: boolean };
 
 export interface Score { name: string; role: Role; bot: boolean; caught: boolean; arrests: number; errors: number; rescues: number; points: number; you?: boolean }
-export interface Result { winner: Role; reason: string; survivors: number; faux: number; arrests: number; escapes: number; scores: Score[]; /** Boro : classement, du premier au dernier */ boro?: { winner: number; order: { id: number; name: string; style: number; pushes: number; time: number }[] } }
+export interface Result { winner: Role; reason: string; survivors: number; faux: number; arrests: number; escapes: number; scores: Score[]; /** Minijeux : classement, du premier au dernier */ mini?: { kind: string; winner: number; order: { id: number; name: string; val: string }[]; star?: string } }
