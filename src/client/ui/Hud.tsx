@@ -33,11 +33,11 @@ export function Hud() {
     </div>
     <div className="under">{touch && plan && !sheet ? <Plan m={m} /> : <Feed text={goal(h, m, touch)} clue={m.clues[0]} place={touch ? roomName(m) : ''} />}</div>
     {typing && touch && <ChatBox />}
-    <div className="view">{big && <div className="intro"><Icon i={cop ? 'badge' : 'cam'} s={54} /><b>{cop ? 'Limier' : 'Caméléon'}</b><p>{cop ? 'Trouve ceux qui font semblant' : 'Fais semblant d’être un visiteur'}</p></div>}</div>
+    <div className="view">{big && <div className="intro"><Icon i={cop ? 'badge' : 'cam'} s={76} /><b>{cop ? 'Limier' : 'Caméléon'}</b><p>{cop ? 'Trouve ceux qui font semblant' : 'Fais semblant d’être un visiteur'}</p></div>}</div>
     {touch && typing ? null : touch && sheet ? <div className="sheetrow">{m.q ? <Quiz m={m} /> : <Panel />}</div> : <div className="bottom">
       <div className="left">{!solo && <Speakers />}{touch ? <Stick /> : <>{!solo && <ChatBox />}<Help /></>}</div>
       <div className="slot">{m.q ? <Quiz m={m} /> : m.prog ? <div className="prog"><span>{m.prog.label}</span><i><u style={{ width: `${m.prog.p * 100}%` }} /></i></div> : verdict ? <div className={`verdict ${verdict.ok ? 'ok' : 'ko'}`}><b>{verdict.answer}</b><span>{verdict.ok ? 'Réponse crédible' : 'Réponse louche'}</span></div>
-        : <>{m.use && <button type="button" className="do" onClick={() => act({ a: 'use' })}>{!touch && <Key k="E" />}{m.use}</button>}{m.alt && <button type="button" className={`do ${cop ? 'red' : 'soft'}`} onClick={() => act({ a: 'alt' })}>{!touch && <Key k="F" />}{m.alt}</button>}</>}</div>
+        : <>{m.use && <button type="button" className="do" onClick={() => act({ a: 'use' })}>{touch ? <Icon i={cop ? 'ask' : 'tap'} s={22} /> : <Key k="E" />}{m.use}</button>}{m.alt && <button type="button" className={`do ${cop ? 'red' : 'soft'}`} onClick={() => act({ a: 'alt' })}>{touch ? <Icon i={cop ? 'cuffs' : 'mask'} s={22} /> : <Key k="F" />}{m.alt}</button>}</>}</div>
       <div className="right">{touch ? <Pad cop={cop} /> : panel ? <Panel /> : <Plan m={m} />}</div>
     </div>}
   </div>;
@@ -46,7 +46,7 @@ export function Hud() {
 /** Rôle, et la seule jauge utile à ce rôle. */
 function RoleChip({ m, h }: { m: Me; h: H }) {
   const cop = m.role === 'police', left = h.maxErrs - h.errs;
-  return <div className="chip" title={cop ? 'Gaffes restantes' : 'Niveau de drap'}><Icon i={cop ? 'badge' : 'cam'} s={26} /><div>{cop ? <><span>{left} gaffe{left > 1 ? 's' : ''}</span><i><u style={{ width: `${(left / h.maxErrs) * 100}%`, background: left > 2 ? '#7fb0ff' : '#ff5a4a' }} /></i></> : <><span>{m.prisoner ? 'En cage' : 'Drap'}</span><i><u style={{ width: `${m.prisoner ? 0 : Math.min(100, m.susp)}%`, background: m.susp > 65 ? '#ff5a4a' : m.susp > 35 ? '#ffb02e' : '#3fd584' }} /></i></>}</div>{m.key && <em><Icon i="key" s={20} /></em>}</div>;
+  return <div className="chip" title={cop ? 'Gaffes restantes' : 'Niveau de drap'}><Icon i={cop ? 'badge' : 'cam'} s={30} /><div>{cop ? <><span>{left} gaffe{left > 1 ? 's' : ''}</span><i><u style={{ width: `${(left / h.maxErrs) * 100}%`, background: left > 2 ? '#7fb0ff' : '#ff5a4a' }} /></i></> : <><span>{m.prisoner ? 'En cage' : 'Drap'}</span><i><u style={{ width: `${m.prisoner ? 0 : Math.min(100, m.susp)}%`, background: m.susp > 65 ? '#ff5a4a' : m.susp > 35 ? '#ffb02e' : '#3fd584' }} /></i></>}</div>{m.key && <em><Icon i="key" s={20} /></em>}</div>;
 }
 /** Un point par Caméléon : vert s'il est libre, barré s'il est en cage. Le trait marque la moitié à garder. */
 function Pips({ h }: { h: H }) { return <span className="pips" aria-label={`${h.alive} Caméléons libres sur ${h.total}, il en faut ${h.quota}`}>{Array.from({ length: h.total }, (_, i) => <i key={i} className={`${i < h.alive ? 'on' : ''} ${i === h.quota - 1 && h.quota < h.total ? 'goal' : ''}`} />)}</span>; }
@@ -66,7 +66,7 @@ function Quiz({ m }: { m: Me }) { const q = m.q!; return <div className="quiz" r
 
 function Panel() {
   const p = useStore((s) => s.panel), solo = useStore((s) => s.solo), touch = useStore((s) => s.touch), E = p === 'emotes', L = E ? EMOTES.map((e) => e.label) : PHRASES;
-  return <div className="panel"><nav><button type="button" className={E ? 'on' : ''} onClick={() => set({ panel: 'emotes' })}>Émotes{!touch && ' (T)'}</button><button type="button" className={E ? '' : 'on'} onClick={() => set({ panel: 'phrases' })}>Phrases{!touch && ' (V)'}</button>{touch && !solo && <button type="button" onClick={() => set({ panel: null, typing: true })}>Écrire</button>}<Btn kind="quiet" icon="close" label="Fermer" onClick={() => set({ panel: null })} /></nav><div>{L.map((t, i) => <button type="button" key={t} onClick={() => { act({ a: E ? 'emote' : 'phrase', i }); set({ panel: null }); }}>{!touch && <Key k={String(i + 1)} />}{t}</button>)}</div></div>;
+  return <div className="panel"><nav><button type="button" className={E ? 'on' : ''} onClick={() => set({ panel: 'emotes' })}>Émotes{!touch && ' (T)'}</button><button type="button" className={E ? '' : 'on'} onClick={() => set({ panel: 'phrases' })}>Phrases{!touch && ' (V)'}</button>{touch && !solo && <button type="button" onClick={() => set({ panel: null, typing: true })}>Écrire</button>}<Btn kind="quiet" icon="close" label="Fermer" onClick={() => set({ panel: null })} /></nav><div>{L.map((t, i) => <button type="button" key={t} onClick={() => { act({ a: E ? 'emote' : 'phrase', i }); set({ panel: null }); }}>{!touch && <Key k={String(i + 1)} />}{E && <Icon i={EMOTES[i].anim} s={22} />}{t}</button>)}</div></div>;
 }
 
 /** Chat d'équipe : les derniers messages s'effacent seuls, le champ n'apparaît que pour écrire. */

@@ -65,6 +65,7 @@ kbd{display:inline-grid;place-items:center;min-width:26px;height:26px;padding:0 
 @media(orientation:landscape) and (max-height:520px){.touch .quiz>div{grid-template-columns:repeat(3,minmax(0,1fr))}.touch .quiz,.touch .panel{width:min(640px,100%)}.touch .quiz button{justify-content:center;text-align:center}.touch .panel>div{grid-template-columns:repeat(4,1fr)}.intro b{font-size:40px}.intro .ic{width:36px;height:36px}.intro p{font-size:15px}.touch .plan{width:120px;padding:5px}}
 body.lefty .zone.move{left:auto;right:0}body.lefty .zone.aim{right:auto;left:0}body.lefty.touch .bottom{direction:rtl}body.lefty.touch .bottom>*{direction:ltr}
 @media(max-width:480px){.pips{flex-wrap:wrap;max-width:88px}}
+@media(max-width:380px){.touch .chip{gap:5px;padding-inline:6px 8px}.touch .chip>.ic{width:25px;height:25px}}
 @media(max-width:350px){.menu .two .btn{padding-inline:8px;font-size:16px;gap:6px}.menu .two .ic{width:20px;height:20px}.score{padding-inline:9px;min-width:84px}.pips{gap:3px}.pips i{width:7px;height:7px}.touch .chip div{width:52px}.chip span{font-size:12px}.chip>.ic{width:22px;height:22px}.btn.round{width:40px;height:40px;min-height:40px}.chip{height:40px;padding-inline:6px 8px;gap:6px}}
 
 @media(max-height:340px){.touch .plan{width:98px;padding:4px}.touch .plan span{display:none}}
@@ -75,3 +76,5 @@ body.lefty .zone.move{left:auto;right:0}body.lefty .zone.aim{right:auto;left:0}b
 /* — texte plus grand — */
 .big .msg{font-size:18px!important}.big .do,.big .quiz button,.big .panel div button{font-size:18px!important}.big .quiz>b{font-size:22px}.big .plan,.big .tag{font-size:15px}.big .bubble,.big .lead,.big .note,.big .looks button,.big .chatbox,.big .keys,.big .field,.big .players li{font-size:17px!important}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+.credits{font-size:12px;color:#7a7363;text-align:center}.credits a{color:inherit}
