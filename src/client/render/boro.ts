@@ -25,7 +25,7 @@ function curve<T extends THREE.Material>(m: T): T {
 
 /** Le bus, la rue qui défile et les obstacles. Même forme que `World` pour la boucle du jeu. */
 export class BoroWorld {
-  private group = new THREE.Group(); private chunks: THREE.Group[] = []; private bumps: THREE.Object3D[] = []; private trees: THREE.Object3D[] = []; private wheels: THREE.Object3D[] = []; private boy: CharacterView; private blobs: THREE.InstancedMesh | null = null; private blobN = 0; private m4 = new THREE.Matrix4(); private hemi: THREE.HemisphereLight; private sun: THREE.DirectionalLight; private odo = 0; readonly sky: Skyline; /** accueil : la rue se prolonge derrière le bus, jusqu'au pont */ rest = true; private last = 0;
+  private group = new THREE.Group(); private chunks: THREE.Group[] = []; private bumps: THREE.Object3D[] = []; private trees: THREE.Object3D[] = []; private wheels: THREE.Object3D[] = []; private boy: CharacterView; private blobs: THREE.InstancedMesh | null = null; private blobN = 0; private m4 = new THREE.Matrix4(); private hemi: THREE.HemisphereLight; private sun: THREE.DirectionalLight; private odo = 0; readonly sky: Skyline; private fog: THREE.Fog; /** accueil : la rue se prolonge derrière le bus, jusqu'aux tours */ rest = true; private last = 0;
   readonly seen = new Set<number>([0]);
   constructor(scene: THREE.Scene, q: Profile) {
     Builder.low = q.low; const G = this.group; scene.add(G); bend.value = 0;
@@ -42,7 +42,7 @@ export class BoroWorld {
     this.hemi = new THREE.HemisphereLight('#fff8ee', '#d9b38c', q.simple ? 2.7 : 2.2); this.sun = new THREE.DirectionalLight('#fff0d2', 2.2); this.sun.position.set(ROOF.x + 6, 16, ROOF.z + 7); this.sun.target.position.set(ROOF.x, 0, ROOF.z); this.sun.castShadow = q.shadow > 0; this.sun.shadow.mapSize.set(q.shadow || 1, q.shadow || 1); const s = this.sun.shadow.camera; s.left = s.bottom = -9; s.right = s.top = 9; s.near = 1; s.far = 40; this.sun.shadow.bias = -0.0006; this.sun.shadow.normalBias = 0.03; G.add(this.hemi, this.sun, this.sun.target);
     if (!q.shadow) { this.blobs = new THREE.InstancedMesh(new THREE.CircleGeometry(0.32, 12).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#2a1408', transparent: true, opacity: 0.3, depthWrite: false }), 40); this.blobs.frustumCulled = false; G.add(this.blobs); }
     this.sky = new Skyline(G, ROOF.x + 1.5, ROAD - 1.6, ROOF.z - 84);
-    scene.background = new THREE.Color(SKY); scene.fog = new THREE.Fog(SKY, 55, 125);
+    scene.background = new THREE.Color(SKY); scene.fog = this.fog = new THREE.Fog(SKY, 55, 125);
   }
 
   private bus(mat: THREE.Material, G: THREE.Group) {
@@ -90,6 +90,7 @@ export class BoroWorld {
   /** `t` : heure de la partie, qui place exactement les obstacles là où les règles les comptent. */
   drive(dt: number, t: number, evs: RoadEv[]) {
     if (this.blobs) { this.blobs.count = this.blobN; this.blobs.instanceMatrix.needsUpdate = true; this.blobN = 0; }
+    this.fog.near = this.rest ? 70 : 55; this.fog.far = this.rest ? 260 : 125; // à l'accueil, les tours ferment la rue : pas besoin de brume
     this.odo = Math.abs(t - this.last) < 1 ? this.odo + Math.max(0, t - this.last) * B.speed : t * B.speed; this.last = t; const total = LEN * COUNT;
     this.chunks.forEach((c, i) => { const z = ((((i * LEN - this.odo) % total) + total) % total) - LEN * (this.rest ? 2.6 : 1.1); c.position.z = ROOF.z + z; }); for (const w of this.wheels) w.rotation.x = this.odo / 0.48;
     const f = forceAt(evs, t + 0.55)[0]; bend.value += (-f * 0.00008 - bend.value) * (1 - Math.exp(-dt * 3));
