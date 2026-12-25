@@ -16,6 +16,7 @@ const ORDER: Tier[] = ['eco', 'basse', 'moyenne', 'haute'];
 function guess(): Tier {
   const n = navigator as Navigator & { deviceMemory?: number; connection?: { saveData?: boolean } }, mem = n.deviceMemory ?? 4, cores = n.hardwareConcurrency ?? 4;
   if (n.connection?.saveData) return 'eco';
+  if (/iPhone|iPad/.test(n.userAgent) || (/Mac/.test(n.userAgent) && n.maxTouchPoints > 1)) return 'moyenne'; // Safari ne dit rien de la mémoire ; si ça peine, on redescend tout seul
   if (matchMedia('(pointer: coarse)').matches) return mem <= 3 || cores <= 4 ? 'eco' : 'basse';
   return mem <= 2 || cores <= 2 ? 'eco' : mem <= 4 && cores <= 4 ? 'basse' : 'moyenne';
 }
