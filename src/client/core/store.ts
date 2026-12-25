@@ -4,12 +4,12 @@ import type { MiniId } from '../../shared/minis';
 import type { ChatMsg, Lobby } from '../../shared/protocol';
 import type { GameEvent, Result, Role, Snap } from '../../shared/types';
 
-export type Screen = 'menu' | 'solo' | 'join' | 'lobby' | 'game' | 'look' | 'shop' | 'skin' | 'missions';
+export type Screen = 'menu' | 'solo' | 'join' | 'lobby' | 'game' | 'look' | 'shop' | 'skin' | 'missions' | 'tombola';
 export interface Settings { sens: number; music: number; sound: number; gfx: 'auto' | 'eco' | 'basse' | 'moyenne' | 'haute'; learned: 'eco' | 'basse' | 'moyenne' | 'haute' | null; invert: boolean; big: boolean; left: boolean; map: string; voice: number }
 export interface Toast { id: number; text: string; tone: 'good' | 'bad' | 'info' | 'news' }
 export interface State {
   screen: Screen; busy: string | null; error: string | null; name: string; look: number; settings: Settings; lobby: Lobby | null; myId: string; hud: Omit<Snap, 'e'> | null; result: Result | null;
-  toasts: Toast[]; verdict: Extract<GameEvent, { t: 'verdict' }> | null; chat: ChatMsg[]; paused: boolean; credits: boolean; board: boolean; panel: 'emotes' | 'phrases' | null; typing: boolean; /** roulette tactile : direction visée (-1 si aucune), ou laissée ouverte */ wheel: { kind: 'emotes' | 'phrases'; i: number; open: boolean } | null; solo: boolean; soloRole: Role | null; touch: boolean; settingsOpen: boolean; intro: number; offline: boolean; fps: number; map: string; plan: boolean; /** minijeu choisi pour l'entraînement */ mini: MiniId | null; /** nombre de bots à l'entraînement */ bots: number; /** voix d'équipe */ hear: boolean; mic: 'off' | 'ask' | 'on'; tx: boolean; talking: [number, string][]; heard: [number, string][]; muted: number[];
+  toasts: Toast[]; verdict: Extract<GameEvent, { t: 'verdict' }> | null; chat: ChatMsg[]; paused: boolean; credits: boolean; board: boolean; panel: 'emotes' | 'phrases' | null; typing: boolean; /** roulette tactile : direction visée (-1 si aucune), ou laissée ouverte */ wheel: { kind: 'emotes' | 'phrases'; i: number; open: boolean } | null; solo: boolean; soloRole: Role | null; touch: boolean; settingsOpen: boolean; intro: number; offline: boolean; fps: number; map: string; plan: boolean; /** minijeu choisi pour l'entraînement */ mini: MiniId | null; /** nombre de bots à l'entraînement */ bots: number; /** voix d'équipe */ hear: boolean; mic: 'off' | 'ask' | 'on'; tx: boolean; talking: [number, string][]; heard: [number, string][]; muted: string[];
   /** krikas : le serveur a une base ; compte du joueur et son code secret ; gains de la dernière manche ; skin regardé, et sa danse */ krikas: boolean; compte: CompteVu | null; code: string; gain: Gain | null; skin: string; danse: boolean; codeOpen: boolean;
 }
 const read = () => { try { return JSON.parse(localStorage.getItem('woyo') ?? '{}'); } catch { return {}; } };

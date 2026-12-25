@@ -97,16 +97,16 @@ export function Stick() {
     <div className="zone aim" onPointerDown={(e) => { (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId); l.current = { id: e.pointerId, x: e.clientX, y: e.clientY }; }} onPointerMove={(e) => { if (l.current?.id !== e.pointerId) return; c.look(...local(e.clientX - l.current.x, e.clientY - l.current.y), 2.4); l.current.x = e.clientX; l.current.y = e.clientY; }} onPointerUp={() => { l.current = null; }} onPointerCancel={() => { l.current = null; }} />
     <div className="stick" ref={ring}><i ref={dot} /></div></>;
 }
-/** Qui parle dans l'équipe. Sur ordinateur, c'est aussi le rappel de la touche pour parler. */
+/** Qui parle dans l'équipe. Sur ordinateur, c'est aussi le bouton du micro, avec sa touche. */
 export function Speakers() {
-  const t = useStore((s) => s.talking), mic = useStore((s) => s.mic), tx = useStore((s) => s.tx), touch = useStore((s) => s.touch), show = mic !== 'off' && !touch;
+  const t = useStore((s) => s.talking), mic = useStore((s) => s.mic), tx = useStore((s) => s.tx), touch = useStore((s) => s.touch), show = !touch;
   if (!t.length && !show) return null;
-  return <div className="speak">{show && <span className={tx ? 'tx' : ''}><Icon i="mic" s={16} />{mic === 'ask' ? 'Autorise le micro' : 'Toi'}</span>}{t.slice(0, touch ? 2 : 3).map(([id, n]) => <span key={id} className="tx"><Icon i="mic" s={16} />{n}</span>)}</div>;
+  return <div className="speak">{show && <button type="button" className={tx ? 'tx' : mic === 'on' ? 'live' : ''} onClick={() => voice.toggle()}><Icon i={mic === 'on' ? 'mic' : 'nomic'} s={16} />{mic === 'ask' ? 'Autorise le micro' : mic === 'on' ? 'Micro ouvert' : <><Key k="C" />Parler</>}</button>}{t.slice(0, touch ? 2 : 3).map(([id, n]) => <span key={id} className="tx"><Icon i="mic" s={16} />{n}</span>)}</div>;
 }
 /** Réglages de la voix : tout couper, ou couper une seule personne. */
 export function VoiceBox() {
   const solo = useStore((s) => s.solo), hear = useStore((s) => s.hear), heard = useStore((s) => s.heard), muted = useStore((s) => s.muted); if (solo) return null;
-  return <div className="voicebox" onClick={(e) => e.stopPropagation()}><label className="check"><input id="hear" type="checkbox" checked={hear} onChange={(e) => voice.hear((e.target as HTMLInputElement).checked)} />Voix de mon équipe</label>{hear && heard.map(([id, n]) => <button type="button" key={id} className={muted.includes(id) ? 'off' : ''} onClick={() => voice.mute(id)}><Icon i={muted.includes(id) ? 'nomic' : 'mic'} s={18} />{n}<em>{muted.includes(id) ? 'Rétablir' : 'Couper'}</em></button>)}</div>;
+  return <div className="voicebox" onClick={(e) => e.stopPropagation()}><label className="check"><input id="hear" type="checkbox" checked={hear} onChange={(e) => voice.hear((e.target as HTMLInputElement).checked)} />Entendre les voix</label>{hear && heard.map(([id, n]) => <button type="button" key={id} className={muted.includes(n) ? 'off' : ''} onClick={() => voice.mute(n)}><Icon i={muted.includes(n) ? 'nomic' : 'mic'} s={18} />{n}<em>{muted.includes(n) ? 'Rétablir' : 'Couper'}</em></button>)}</div>;
 }
 function Pad({ cop }: { cop: boolean }) {
   const c = game.ctl, [run, setRun] = useState(c.touchRun), [aim, setAim] = useState(c.aim);

@@ -1,5 +1,5 @@
 import { createHash, randomInt } from 'node:crypto';
-import { SIGNES, achete, lisCode, nouveau, type Compte } from '../shared/krikas';
+import { SIGNES, achete, lisCode, nouveau, tire, type Compte } from '../shared/krikas';
 
 /** Une ligne par joueur. `rev` évite que deux écritures simultanées ne s'écrasent. */
 interface Ligne { data: Compte; rev: number }
@@ -41,4 +41,5 @@ async function change<T>(id: string, f: (c: Compte) => { ok: boolean; r: T }): P
 /** Une panne d'écriture passagère ne doit pas faire perdre une manche : trois essais. */
 export async function modifier<T>(id: string, f: (c: Compte) => T) { for (let i = 0; ; i++) try { return await change(id, (c) => ({ ok: true, r: f(c) })); } catch (e) { if (i > 1) throw e; await new Promise((x) => setTimeout(x, 800 * (i + 1))); } }
 export const acheter = (id: string, skin: unknown) => change(id, (c) => { const r = achete(c, skin); return { ok: !r, r }; });
+export const tirer = (id: string) => change(id, (c) => { const r = tire(c, (n) => randomInt(n)); return { ok: !!r, r }; });
 export { lisCode };

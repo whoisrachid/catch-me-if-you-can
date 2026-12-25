@@ -5,7 +5,7 @@ import { CharEncoder, ClientEncoder, unpackInputs } from '../shared/codec';
 import { GUIDE_LOOK } from '../shared/looks';
 import { MAPS } from '../shared/maps';
 import { BOT_NAMES, cleanName, cleanText, type JoinOpts, type Lobby, type LobbyPlayer } from '../shared/protocol';
-import { VOICE_BYTES, VOICE_SPEAKERS } from '../shared/voice';
+import { VOICE_BYTES, VOICE_SALON, VOICE_SPEAKERS } from '../shared/voice';
 import { MINIS, isMini, newMini, type MiniSim } from '../shared/minis';
 import { SKINS, encaisse, isSkin, plain, skinOf, type Manche } from '../shared/krikas';
 import { idDe, lireCompte, lisCode, modifier, ouvert } from './comptes';
@@ -25,7 +25,7 @@ export class WoyoRoom extends Room {
   private host = ''; private isPrivate = false; private map = 'musee'; private fill = 8;
   /** Voix : qui écoute, et quand chacun a parlé pour la dernière fois. Rien n'est conservé. */
   private hears = new Set<string>(); private spoke = new Map<string, { at: number; budget: number; told: number }>();
-  private phase: Lobby['state'] = 'lobby'; private count = 0; private sim: Sim | MiniSim | null = null; private acc = 0; private endIn = 0;
+  private voix = VOICE_SALON; private phase: Lobby['state'] = 'lobby'; private count = 0; private sim: Sim | MiniSim | null = null; private acc = 0; private endIn = 0;
   /** Manches jouées comme policier : chacun son tour, bots compris. */
   private turns = new Map<string, number>(); private chars = new CharEncoder(); private enc = new Map<string, ClientEncoder>();
 
@@ -54,7 +54,7 @@ export class WoyoRoom extends Room {
   async onJoin(c: Client, o: Partial<JoinOpts>) {
     // un compte n'est assis qu'une fois par salon ; base muette ou code inconnu : on joue quand même, sans krikas
     const code = lisCode(o?.code), id = code && ouvert() ? idDe(code) : '', k = id ? await Promise.race([lireCompte(id).catch(() => null), new Promise<null>((r) => setTimeout(() => r(null), 3000))]) : null, mine = k && ![...this.players.values()].some((p) => p.compte === id);
-    const p: Joueur = { id: c.sessionId, name: cleanName(o?.name), look: 0, ready: false, online: true, chatAt: 0, compte: mine ? id : '', own: mine ? k.own : [], moves: 0 }; p.look = this.allowed(p, o?.look); this.players.set(c.sessionId, p);
+    const p: Joueur = { id: c.sessionId, name: cleanName(o?.name), look: 0, ready: false, online: true, v: this.voix++, chatAt: 0, compte: mine ? id : '', own: mine ? k.own : [], moves: 0 }; p.look = this.allowed(p, o?.look); this.players.set(c.sessionId, p);
     this.turns.set(c.sessionId, Math.min(...this.turns.values(), 99) % 99); // un nouveau venu ne passe pas devant les autres
     if (!this.host) this.host = c.sessionId; this.sync();
   }
@@ -71,18 +71,18 @@ export class WoyoRoom extends Room {
     if (this.host === c.sessionId) this.host = [...this.players.values()].find((p) => p.online)?.id ?? [...this.players.keys()][0] ?? ''; this.sync();
   }
 
-  /** Relaie un paquet de voix aux seuls joueurs de la même équipe. Hors partie, rien ne passe. */
+  /** Relaie un paquet de voix. En partie : à la même équipe seulement. Au salon et une fois la manche finie : à tout le monde. */
   private voice(c: Client, b: unknown) {
-    const s = this.sim, me = s?.byKey.get(c.sessionId); if (!s || s.result || !me?.p || !(b instanceof Uint8Array) || b.length !== VOICE_BYTES) return;
+    const s = this.sim && !this.sim.result ? this.sim : null, p = this.players.get(c.sessionId), me = s?.byKey.get(c.sessionId); if (!p || (s && !me?.p) || !(b instanceof Uint8Array) || b.length !== VOICE_BYTES) return;
     const now = performance.now(), v = this.spoke.get(c.sessionId) ?? { at: -1e9, budget: 12, told: -1e9 }; this.spoke.set(c.sessionId, v);
     v.budget = Math.min(12, v.budget + ((now - v.at) / 1000) * 20); // 17 paquets par seconde suffisent à une voix
-    const role = me.p.role; if (now - v.at > 500) { let n = 0; for (const [k, o] of this.spoke) if (k !== c.sessionId && now - o.at < 500 && s.byKey.get(k)?.p?.role === role) n++; if (n >= VOICE_SPEAKERS) { if (now - v.told > 4000) { v.told = now; c.send('note', 'Trois personnes parlent déjà, attends un peu.'); } return; } }
+    const role = me?.p?.role, avec = (k: string) => !s || s.byKey.get(k)?.p?.role === role; if (now - v.at > 500) { let n = 0; for (const [k, o] of this.spoke) if (k !== c.sessionId && now - o.at < 500 && avec(k)) n++; if (n >= VOICE_SPEAKERS) { if (now - v.told > 4000) { v.told = now; c.send('note', 'Trois personnes parlent déjà, attends un peu.'); } return; } }
     if (v.budget < 1) return; v.budget -= 1; v.at = now;
-    for (const o of this.clients) if (o !== c && this.hears.has(o.sessionId) && s.byKey.get(o.sessionId)?.p?.role === role && ((o.ref as { bufferedAmount?: number })?.bufferedAmount ?? 0) < 24000) o.send('v', [me.id, b]);
+    for (const o of this.clients) if (o !== c && this.hears.has(o.sessionId) && avec(o.sessionId) && ((o.ref as { bufferedAmount?: number })?.bufferedAmount ?? 0) < 24000) o.send('v', [me ? me.id : p.v, b]);
   }
 
   private sync() {
-    const l: Lobby = { code: this.roomId, host: this.host, isPrivate: this.isPrivate, map: this.map, fill: this.fill, state: this.phase, count: Math.ceil(this.count), players: [...this.players.values()].map(({ id, name, look, ready, online }) => ({ id, name, look, ready, online })) };
+    const l: Lobby = { code: this.roomId, host: this.host, isPrivate: this.isPrivate, map: this.map, fill: this.fill, state: this.phase, count: Math.ceil(this.count), players: [...this.players.values()].map(({ id, name, look, ready, online, v }) => ({ id, name, look, ready, online, v })) };
     this.broadcast('lobby', l);
   }
   private tryStart(c: Client) {

@@ -54,22 +54,37 @@ const EXPLOIT: Mission[] = [
 export const today = (t = Date.now()) => new Date(t).toISOString().slice(0, 10);
 const missionsOf = (day: string) => { const d = Math.floor(Date.parse(day) / 864e5); return [JEUX[d % JEUX.length], SUITE[d % SUITE.length], EXPLOIT[Math.floor(d / 2) % EXPLOIT.length]]; };
 
+/* ————— Tombola : un ticket à la première partie, puis un par jour quand les trois missions sont faites. Aucun ticket ne se vend. ————— */
+/** Chances affichées et appliquées, en %, du simple au légendaire. */
+export const CHANCES = [70, 25, 5];
+/** Le dixième tirage d'affilée sans rare en donne un à coup sûr. */
+export const GARANTI = 10;
+/** Quand on a déjà tous les skins d'un rang, on reçoit des krikas : jamais deux fois la même chose. */
+export const LOT_KRIKAS = [150, 750, 2500];
+export interface Lot { tier: Tier; skin?: string; k?: number }
+/** `r` rend un entier au hasard de 0 à n - 1. Rend null sans ticket. */
+export function tire(c: Compte, r: (n: number) => number): Lot | null {
+  if (!c.tickets) return null; c.tickets--; const sur = (c.sec ?? 0) >= GARANTI - 1, x = sur ? CHANCES[0] + r(100 - CHANCES[0]) : r(100), tier: Tier = x < CHANCES[0] ? 0 : x < CHANCES[0] + CHANCES[1] ? 1 : 2; c.sec = tier ? 0 : (c.sec ?? 0) + 1;
+  const reste = SKINS.filter((s) => s.tier === tier && !c.own.includes(s.id)); if (!reste.length) { c.k += LOT_KRIKAS[tier]; return { tier, k: LOT_KRIKAS[tier] }; } const s = reste[r(reste.length)]; c.own.push(s.id); return { tier, skin: s.id };
+}
+
 /* ————— Compte ————— */
-export interface Compte { k: number; own: string[]; wins: number; games: number; day: string; prog: number[]; vus: string[] }
+export interface Compte { k: number; own: string[]; wins: number; games: number; day: string; prog: number[]; vus: string[]; /** tickets de tombola ; tirages d'affilée sans rare ; ticket de bienvenue déjà donné (absents des premiers comptes) */ tickets?: number; sec?: number; bon?: boolean }
 export const nouveau = (): Compte => ({ k: 0, own: [], wins: 0, games: 0, day: '', prog: [0, 0, 0], vus: [] });
 export interface MissionVue { t: string; icon: string; n: number; goal: number; pay: number }
 /** Ce que voit le joueur. */
-export interface CompteVu { k: number; own: string[]; wins: number; missions: MissionVue[] }
-export const vue = (c: Compte | null, day = today()): CompteVu => ({ k: c?.k ?? 0, own: c?.own ?? [], wins: c?.wins ?? 0, missions: missionsOf(day).map((m, i) => ({ t: m.t, icon: m.icon, goal: m.goal, pay: m.pay, n: Math.min(m.goal, c?.day === day ? c.prog[i] : 0) })) });
-export interface Gain { items: [string, number][]; total: number; compte: CompteVu; /** skins débloqués par cette manche */ won: string[] }
+export interface CompteVu { k: number; own: string[]; wins: number; missions: MissionVue[]; tickets: number; /** tirages restants avant le rare garanti, celui-ci compris */ avant: number }
+export const vue = (c: Compte | null, day = today()): CompteVu => ({ k: c?.k ?? 0, own: c?.own ?? [], wins: c?.wins ?? 0, tickets: c?.tickets ?? 0, avant: GARANTI - (c?.sec ?? 0), missions: missionsOf(day).map((m, i) => ({ t: m.t, icon: m.icon, goal: m.goal, pay: m.pay, n: Math.min(m.goal, c?.day === day ? c.prog[i] : 0) })) });
+export interface Gain { items: [string, number][]; total: number; compte: CompteVu; /** skins débloqués par cette manche */ won: string[]; tickets: number }
 
 /** Applique une manche au compte. Le compte reçu est modifié. */
 export function encaisse(c: Compte, m: Manche, day = today()): Gain {
   const neuf = c.day !== day; if (neuf) { c.day = day; c.prog = [0, 0, 0]; c.vus = []; }
-  const items = gainsOf(m, neuf), won: string[] = []; missionsOf(day).forEach((q, i) => { const a = c.prog[i]; c.prog[i] = Math.min(q.goal, a + q.add(m, c)); if (a < q.goal && c.prog[i] >= q.goal) items.push(['Mission : ' + q.t, q.pay]); });
+  const items = gainsOf(m, neuf), won: string[] = [], fini = () => missionsOf(day).every((q, i) => c.prog[i] >= q.goal), avant = fini(); let tickets = 0; missionsOf(day).forEach((q, i) => { const a = c.prog[i]; c.prog[i] = Math.min(q.goal, a + q.add(m, c)); if (a < q.goal && c.prog[i] >= q.goal) items.push(['Mission : ' + q.t, q.pay]); });
+  if (!c.bon) { c.bon = true; tickets++; } if (!avant && fini()) tickets++; c.tickets = (c.tickets ?? 0) + tickets;
   if (!c.vus.includes(m.jeu)) c.vus.push(m.jeu); c.games++; if (m.humans > 1 && (m.jeu === 'cache' ? m.win : m.rank === 1)) c.wins++;
   for (const s of SKINS) if (s.wins && c.wins >= s.wins && !c.own.includes(s.id)) { c.own.push(s.id); won.push(s.name); }
-  const total = items.reduce((a, x) => a + x[1], 0); c.k += total; return { items, total, compte: vue(c, day), won };
+  const total = items.reduce((a, x) => a + x[1], 0); c.k += total; return { items, total, compte: vue(c, day), won, tickets };
 }
 /** Achète un skin. Rend la raison du refus, ou null. */
 export function achete(c: Compte, id: unknown): string | null { const s = SKINS.find((x) => x.id === id); if (!s) return 'Ce skin n’existe pas.'; if (c.own.includes(s.id)) return 'Tu l’as déjà.'; if (!s.price) return 'Ce skin ne s’achète pas, il se gagne.'; if (c.k < s.price) return 'Tu n’as pas assez de krikas.'; c.k -= s.price; c.own.push(s.id); return null; }

@@ -1,6 +1,6 @@
 import type { Role } from './types';
 /** Messages du salon (en dehors de la partie elle-même). */
-export interface LobbyPlayer { id: string; name: string; look: number; ready: boolean; online: boolean }
+export interface LobbyPlayer { id: string; name: string; look: number; ready: boolean; online: boolean; /** numéro de voix dans le salon, distinct des numéros de personnage */ v: number }
 export interface Lobby { code: string; host: string; isPrivate: boolean; map: string; fill: number; players: LobbyPlayer[]; state: 'lobby' | 'count' | 'game'; count: number }
 export interface JoinOpts { name: string; look: number; isPrivate?: boolean; /** code secret du compte krikas ; le serveur ne le renvoie à personne */ code?: string }
 export interface ChatMsg { from: string; text: string; team?: Role; at?: number }

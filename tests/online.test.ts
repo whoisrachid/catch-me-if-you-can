@@ -19,6 +19,8 @@ try {
   assert.deepEqual(await (await fetch(`http://localhost:${PORT}/api/rooms`)).json(), []); console.log('✓ salon privé absent de la liste publique');
   const all = [host]; for (let i = 1; i < 16; i++) all.push(wire(await cli().joinById(host.lobby!.code, { name: 'Joueur' + i, look: i })));
   await wait(200); assert.equal(host.lobby!.players.length, 16); await assert.rejects(cli().joinById(host.lobby!.code, { name: 'De trop' })); console.log('✓ 16 joueurs dans le salon, le 17e est refusé');
+  { // vocal au salon : tout le monde s'entend, à condition d'écouter
+    for (const c of all) c.room.send('vl', c !== all[4]); await wait(150); all[2].room.send('v', new Uint8Array(VOICE_BYTES)); await wait(250); const v = host.lobby!.players[2].v; assert(v >= 1000); assert(all.every((c, i) => c.voice.length === (i === 2 || i === 4 ? 0 : 1) && c.voice.every((x) => x[0] === v))); all.forEach((c) => { c.voice = []; c.room.send('vl', false); }); await wait(700); console.log('✓ vocal au salon : tous ceux qui écoutent entendent, avec le bon nom'); }
   host.room.send('start'); await wait(200); assert.match(host.notes[0], /On attend/); all[3].room.send('start'); for (const c of all.slice(1)) c.room.send('ready', true); await wait(200); assert.equal(host.lobby!.state, 'lobby');
   host.room.send('start'); await wait(3800); assert.equal(host.lobby!.state, 'game'); assert(all.every((c) => c.snap?.me)); const cops = all.filter((c) => c.snap!.me!.role === 'police'); assert.equal(cops.length, 4); console.log('✓ prêt, décompte, équipes : 4 policiers et 12 faux PNJ');
   for (const c of cops) { assert.equal(c.snap!.me!.mates.length, 0); assert.equal(c.snap!.me!.keyAt, undefined); } console.log('✓ les policiers ne reçoivent aucune information sur les faux PNJ');

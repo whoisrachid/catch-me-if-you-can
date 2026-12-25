@@ -7,7 +7,7 @@ import { createServer } from 'node:http';
 import path from 'node:path';
 import { WoyoRoom } from './WoyoRoom';
 import { vue } from '../shared/krikas';
-import { acheter, creerCompte, etat, idDe, lireCompte, lisCode, ouvert, pret } from './comptes';
+import { acheter, creerCompte, etat, idDe, lireCompte, lisCode, ouvert, pret, tirer } from './comptes';
 
 const port = Number(process.env.PORT ?? 2567);
 const app = express(); app.disable('x-powered-by'); app.set('trust proxy', 1); app.use(compression());
@@ -27,6 +27,7 @@ app.get('/api/krikas', (_q, r) => { r.json({ on: ouvert(), compte: vue(null) });
 app.post('/api/compte/nouveau', limite('n', 60), json, compte(async () => { const { code, compte } = await creerCompte(); return [200, { code, compte: vue(compte) }]; }));
 app.post('/api/compte', limite('l', 240), json, compte(async (q) => { const code = lisCode(q.body?.code), c = code ? await lireCompte(idDe(code)) : null; return c ? [200, { code, compte: vue(c) }] : inconnu; }));
 app.post('/api/achat', limite('a', 120), json, compte(async (q) => { const code = lisCode(q.body?.code), r = code ? await acheter(idDe(code), q.body?.skin) : null; return !r ? inconnu : r.r ? [409, { err: r.r, compte: vue(r.c) }] : [200, { compte: vue(r.c) }]; }));
+app.post('/api/tirage', limite('t', 120), json, compte(async (q) => { const code = lisCode(q.body?.code), r = code ? await tirer(idDe(code)) : null; return !r ? inconnu : !r.r ? [409, { err: 'Tu n’as plus de ticket.', compte: vue(r.c) }] : [200, { lot: r.r, compte: vue(r.c) }]; }));
 app.use('/api', ((_e, _q, r, _n) => { r.status(400).json({ err: 'Demande illisible.' }); }) as express.ErrorRequestHandler);
 const web = path.resolve('dist/client');
 if (existsSync(web)) app.use(express.static(web, { setHeaders: (r, f) => { if (f.includes(`${path.sep}assets${path.sep}`)) r.setHeader('Cache-Control', 'public, max-age=31536000, immutable'); } }));

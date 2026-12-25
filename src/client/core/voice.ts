@@ -1,12 +1,13 @@
-import { VOICE_RATE, VOICE_SAMPLES, VoiceEncoder, decodeVoice } from '../../shared/voice';
+import { VOICE_RATE, VOICE_SALON, VOICE_SAMPLES, VoiceEncoder, decodeVoice } from '../../shared/voice';
 import { audio } from './audio';
 import { get, set, toast } from './store';
 
 const WORKLET = `registerProcessor('mic', class extends AudioWorkletProcessor { constructor(){super();this.b=new Float32Array(1024);this.n=0} process(i){const x=i[0][0];if(x)for(let k=0;k<x.length;k++){this.b[this.n++]=x[k];if(this.n===1024){this.port.postMessage(this.b.slice());this.n=0}}return true} });`;
 
 /**
- * Chat vocal d'équipe. Le micro est toujours coupé au départ et ne s'ouvre que sur un geste du joueur.
- * Rien n'est enregistré : la voix passe par le serveur du jeu, qui ne la transmet qu'à la même équipe.
+ * Chat vocal. Au salon, tout le monde s'entend ; en partie, chacun n'entend que son équipe.
+ * Le micro est toujours coupé quand on entre dans un salon et ne s'ouvre que sur un geste du joueur.
+ * Rien n'est enregistré : la voix passe par le serveur du jeu, qui choisit à qui la transmettre.
  */
 class Voice {
   send: (type: string, data?: unknown) => void = () => {};
@@ -15,11 +16,14 @@ class Voice {
 
   constructor() { setInterval(() => this.refresh(), 160); if (typeof document !== 'undefined') document.addEventListener('visibilitychange', () => { if (document.hidden) this.close(); }); }
 
-  /** Nouvelle manche : micro coupé, écoute activée d'office seulement entre amis (salon privé). */
-  begin(isPrivate: boolean) { this.close(); this.lines.clear(); set({ hear: isPrivate, muted: [], talking: [], heard: [] }); this.send('vl', isPrivate); if (!isPrivate) toast('Voix coupée en salon public. Touche le micro pour l’activer.', 'info', 5000); }
-  end() { this.close(); this.lines.clear(); set({ talking: [], hear: false }); }
+  /** Entrée dans un salon : micro coupé, écoute activée d'office seulement entre amis (salon privé). */
+  begin(isPrivate: boolean) { this.close(); this.lines.clear(); set({ hear: isPrivate, muted: [], talking: [], heard: [] }); this.send('vl', isPrivate); }
+  /** Du salon à la partie, ou l'inverse : les numéros de voix changent, le micro et l'écoute restent comme on les a laissés. */
+  change() { this.lines.clear(); set({ talking: [], heard: [] }); }
+  /** On quitte le salon. */
+  end() { this.close(); this.lines.clear(); audio.duck = 1; set({ talking: [], heard: [], hear: false }); }
   hear(on: boolean) { set({ hear: on }); this.send('vl', on); if (!on) this.close(); }
-  mute(id: number) { const m = get().muted; set({ muted: m.includes(id) ? m.filter((x) => x !== id) : [...m, id] }); }
+  mute(nom: string) { const m = get().muted; set({ muted: m.includes(nom) ? m.filter((x) => x !== nom) : [...m, nom] }); }
 
   /** Téléphone : un appui ouvre, un appui coupe. */
   toggle() { if (get().mic === 'on' || get().mic === 'ask') this.close(); else void this.open(); }
@@ -38,7 +42,7 @@ class Voice {
     set({ mic: 'ask' });
     try {
       const s = await md.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 } });
-      if (get().mic !== 'ask' || get().screen !== 'game') { s.getTracks().forEach((t) => t.stop()); return; }
+      if (get().mic !== 'ask' || !get().lobby) { s.getTracks().forEach((t) => t.stop()); return; }
       this.stream = s; s.getTracks()[0].onended = () => this.close(); this.src = c.createMediaStreamSource(s); const mute = c.createGain(); mute.gain.value = 0; mute.connect(c.destination);
       if (c.audioWorklet) { const u = URL.createObjectURL(new Blob([WORKLET], { type: 'text/javascript' })); try { await c.audioWorklet.addModule(u); } finally { URL.revokeObjectURL(u); } const w = new AudioWorkletNode(c, 'mic'); w.port.onmessage = (e) => this.feed(e.data, c.sampleRate); this.node = w; }
       else { const p = c.createScriptProcessor(2048, 1, 1); p.onaudioprocess = (e) => this.feed(e.inputBuffer.getChannelData(0), c.sampleRate); this.node = p; }
@@ -64,14 +68,14 @@ class Voice {
   receive(id: number, b: Uint8Array) {
     const s = get(), c = audio.context(); if (!s.hear || !c || c.state !== 'running') return; const now = c.currentTime; let l = this.lines.get(id);
     if (!l) { const g = c.createGain(); g.connect(c.destination); this.lines.set(id, (l = { at: 0, until: 0, prev: 0, gain: g })); }
-    const name = [...(s.hud?.me?.mates ?? []), ...(s.hud?.cops ?? [])].find((m) => m[0] === id)?.[1]; if (name && !s.heard.some((h) => h[0] === id)) set({ heard: [...s.heard, [id, name]] });
-    l.until = performance.now() + 380; if (s.muted.includes(id)) return; l.gain.gain.value = s.settings.voice * 1.25;
+    const name = id >= VOICE_SALON ? s.lobby?.players.find((p) => p.v === id)?.name : [...(s.hud?.me?.mates ?? []), ...(s.hud?.cops ?? [])].find((m) => m[0] === id)?.[1]; if (name && !s.heard.some((h) => h[0] === id)) set({ heard: [...s.heard, [id, name]] });
+    l.until = performance.now() + 380; if (name && s.muted.includes(name)) return; l.gain.gain.value = s.settings.voice * 1.25;
     if (l.at < now + 0.02) { l.at = now + 0.13; l.prev = 0; } else if (l.at > now + 0.7) return; // trop de retard : on saute pour rester en direct
     const x = decodeVoice(b), o = c.createBuffer(1, x.length * 2, VOICE_RATE * 2), d = o.getChannelData(0); let p = l.prev; for (let k = 0; k < x.length; k++) { d[k * 2] = (p + x[k]) / 2; d[k * 2 + 1] = x[k]; p = x[k]; } l.prev = p;
     const n = c.createBufferSource(); n.buffer = o; n.connect(l.gain); n.start(l.at); l.at += o.duration;
   }
   private refresh() {
-    const s = get(); if (s.screen !== 'game') return; const now = performance.now(), t = [...this.lines].filter(([id, l]) => l.until > now && !s.muted.includes(id)).map(([id]) => s.heard.find((h) => h[0] === id)).filter((h): h is [number, string] => !!h);
+    const s = get(); if (!s.lobby) return; const now = performance.now(), t = [...this.lines].filter(([id, l]) => l.until > now).map(([id]) => s.heard.find((h) => h[0] === id)).filter((h): h is [number, string] => !!h && !s.muted.includes(h[1]));
     audio.duck = t.length || s.tx ? 0.3 : 1; if (t.map((x) => x[0]).join() !== s.talking.map((x) => x[0]).join()) set({ talking: t });
   }
 }
