@@ -1,6 +1,7 @@
 import { CFG, clueGap, copsFor, maxErrors, quotaFor } from '../config';
 import { rayHit, stepBody, type Box } from '../collision';
 import { ARCHETYPES, COP_LOOK, GUIDE_LOOK, PLAYABLE, VARIANTS } from '../looks';
+import { plain } from '../krikas';
 import type { GameMap, Spot } from '../maps/types';
 import { Nav } from '../nav';
 import { Rng } from '../rng';
@@ -35,7 +36,8 @@ export class Sim {
     if (demo) this.phase = 'play';
   }
 
-  private spawn(seats: Seat[]) {
+  private spawn(all: Seat[]) {
+    const seats = all.map((s) => ({ ...s, look: plain(s.look) })); // un skin trahirait son porteur dans la foule
     const r = this.rng, nCop = seats.length ? copsFor(seats.length) : 0;
     const order = r.shuffle([...seats]).sort((a, b) => (a.turns ?? 0) - (b.turns ?? 0)); const cops = new Set(order.filter((s) => s.role === 'police'));
     for (const s of order) if (cops.size < nCop && s.role !== 'faux') cops.add(s);

@@ -50,3 +50,13 @@ Les manawa (aides maçons) montent l’attiéké aux chefs maçons, tout en haut
 - **Paysage** : `src/client/core/view.ts` demande de tourner le téléphone au lancement d’une partie, et bloque le zoom de Safari. Mesurer l’écran avec `view`, jamais avec `innerWidth`.
 - **HUD commun** : `src/client/ui/hudkit.tsx` (bandeau du haut et boutons ronds).
 - **Musique** : `python3 tools/musique.py` la régénère.
+
+## Krikas, boutique et missions
+
+La monnaie se gagne en ligne et s'enregistre dans une base Supabase. Sans base, le jeu tourne normalement et la boutique reste cachée.
+
+1. Dans un projet Supabase réservé au jeu, coller `docs/joueurs.sql` dans SQL Editor, puis Run.
+2. Dans Render, Environment, ajouter `SUPABASE_URL` (adresse du projet) et `SUPABASE_SECRET_KEY` (clé secrète `sb_secret_…`, jamais dans le code ni dans le navigateur).
+3. Ouvrir `/api/health` : `"krikas":"pret"` veut dire que tout est branché, `"erreur"` que la clé ou la table ne va pas (détail dans les journaux de Render).
+
+Règles et prix : `src/shared/krikas.ts`. Essais sans base : `KRIKAS_ESSAI=1 npm run dev` (tout s'efface à l'arrêt). Tests : `npx tsx tests/krikas.test.ts`.

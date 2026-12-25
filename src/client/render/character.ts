@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { ARCHETYPES } from '../../shared/looks';
+import { isSkin, skinOf } from '../../shared/krikas';
 import type { Anim } from '../../shared/types';
 import { cheap } from './lod';
 import { FAB, fabricAtlas } from './textures';
@@ -42,6 +43,21 @@ const WARDROBE: Record<string, (i: number) => Look> = {
   police: (i) => ({ skin: SK[i % 4], top: '#2c4da0', topF: FAB.shirt, bottom: '#1c2f63', shoes: '#111111', hair: 'beret', hairC: '#1c2f63', w: 1.1, h: 1.05, sleeve: 'long', extras: ['policebelt', 'epaulettes', v(i, ['moustache', 'none', 'none', 'moustache'])], brow: -1 }),
 };
 
+/** Les skins de la boutique : une tenue de base, retouchée, et des accessoires dessinés par `costume`. */
+const SKIN: Record<string, () => Look> = {
+  complet: () => ({ ...WARDROBE.gars(0), top: '#ffffff', topF: FAB.waxFan, bottom: '#ffffff', botF: FAB.waxFan, shoes: '#f4efe6' }),
+  bazin: () => ({ ...WARDROBE.vieux(1), top: '#5fb4e8', topF: 0, bottom: '#5fb4e8', skirt: 'long', sleeve: 'long', belly: 1.16, shoes: '#ffffff', ex: '#ffffff', extras: ['beard', 'kufi', 'broderie'] }),
+  manawa: () => ({ ...WARDROBE.mecano(1), extras: ['belt', 'rag', 'casque'], ex: '#ffc21f', smile: 1 }),
+  poulet: () => ({ ...WARDROBE.alloco(0), extras: ['apron', 'moustache', 'poulet'] }),
+  supporter: () => ({ ...WARDROBE.sportif(1), hair: 'bald', extras: ['elephant', 'echarpe'] }),
+  dore: () => ({ ...WARDROBE.prof(1), top: '#ffffff', bottom: '#f2b61c', shoes: '#ffcf3a', smile: 1, extras: ['roundglasses', 'casque', 'grossechaine', 'gilet'], ex: '#ffcf3a' }),
+  gbaka: () => ({ ...WARDROBE.gars(0), extras: ['sunglasses', 'gbaka'] }),
+  roi: () => ({ ...WARDROBE.gars(1), extras: ['sunglasses', 'couronne', 'cape', 'grossechaine'] }),
+};
+/** Hauteur ajoutée par un couvre-chef : la bassine et le pseudo se posent au-dessus. */
+const TOP: Record<string, number> = { manawa: 0.15, dore: 0.15, poulet: 0.46, supporter: 0.13, roi: 0.34 };
+export const topOf = (look: number) => TOP[skinOf(look)?.id ?? ''] ?? 0;
+
 /* ————— Construction de la géométrie ————— */
 type W = [number, number][];
 class Rig {
@@ -77,7 +93,7 @@ export function setCharacterDetail(low: boolean, flat: boolean) { NEAR = low ? 0
 /** Maillages à préparer, un par image au plus : aucune saccade quand un personnage s'approche. */
 const queue: [number, number][] = [];
 export function buildNext() { const q = queue.shift(); if (q) build(...q); }
-export function lookData(look: number) { const a = ARCHETYPES[look >> 2] ?? ARCHETYPES[0]; return WARDROBE[a.key](look & 3); }
+export function lookData(look: number) { const s = skinOf(look); if (s) return SKIN[s.id](); const a = ARCHETYPES[look >> 2] ?? ARCHETYPES[0]; return WARDROBE[a.key](look & 3); }
 function build(look: number, detail: number): THREE.BufferGeometry {
   const key = look + ':' + detail, hit = cache.get(key); if (hit) return hit;
   const L = lookData(look), r = new Rig(detail), w = L.w ?? 1, belly = L.belly ?? 1, hc = L.hairC ?? '#17110d', ex = L.ex ?? '#ffd166', has = (s: string) => L.extras.includes(s);
@@ -156,8 +172,27 @@ function build(look: number, detail: number): THREE.BufferGeometry {
   if (has('boutonniere')) { r.ball(0.03, '#e63946', 'chest', 0.09, 0.98, front); r.ball(0.018, '#2f9e58', 'chest', 0.09, 0.945, front); }
   if (has('camera')) { r.geo(new THREE.BoxGeometry(0.14, 0.09, 0.06), '#22242c', 'chest', 0, 0.88, 0.185 * belly * 0.9); r.geo(new THREE.CylinderGeometry(0.034, 0.034, 0.05, 14), '#6d7486', 'chest', 0, 0.88, 0.225 * belly * 0.9, [Math.PI / 2, 0, 0]); r.geo(new THREE.TorusGeometry(0.125, 0.009, 6, 24), '#e63946', 'chest', 0, 0.99, 0.055, [1.05, 0, 0], [0.9, 1.15, 1]); }
   if (has('flag')) { r.geo(new THREE.CylinderGeometry(0.01, 0.01, 0.55, 8), '#8a5a33', 'handR', -0.21, 0.62, 0.14, [1.35, 0, 0]); r.geo(new THREE.ConeGeometry(0.1, 0.2, 3), '#ffd23f', 'handR', -0.21, 0.7, 0.42, [1.35, 0, 1.57], [1, 1, 0.2]); }
+  if (isSkin(look)) costume(r, L);
   const g = mergeGeometries(r.parts)!; cache.set(key, g); return g;
 }
+
+/** Accessoires des skins, posés sur la tête ou sur le buste. Coordonnées prises depuis l'os. */
+function costume(r: Rig, L: Look) {
+  const has = (s: string) => L.extras.includes(s), O = '#ffc21f', T3 = Math.PI / 2, on = (b: 'head' | 'chest') => { const y0 = ABS[B[b]].y; const o = {
+    ball: (q: number, c: string, x: number, y: number, z: number, s?: E3, rot?: E3) => { r.ball(q, c, b, x, y0 + y, z, s, rot, q < 0.1 ? 8 : 16); return o; }, cyl: (a: number, d: number, h: number, c: string, x: number, y: number, z: number, rot?: E3, seg = 16) => { r.geo(new THREE.CylinderGeometry(a, d, h, seg), c, b, x, y0 + y, z, rot); return o; },
+    box: (w: number, h: number, d: number, c: string, x: number, y: number, z: number, rot?: E3) => { r.geo(new THREE.BoxGeometry(w, h, d), c, b, x, y0 + y, z, rot); return o; }, geo: (g: THREE.BufferGeometry, c: string, x: number, y: number, z: number, rot?: E3) => { r.geo(g, c, b, x, y0 + y, z, rot); return o; } }; return o; }, H = on('head'), C = on('chest');
+  if (has('casque')) { const c = L.ex ?? O; H.geo(new THREE.SphereGeometry(0.33, 28, 14, 0, Math.PI * 2, 0, T3), c, 0, 0.38, 0).cyl(0.39, 0.39, 0.035, c, 0, 0.39, 0, undefined, 30).box(0.07, 0.05, 0.6, '#ffe9a0', 0, 0.69, 0); if (has('gilet')) H.box(0.13, 0.11, 0.03, '#fff1b0', 0, 0.53, 0.29, [-0.35, 0, 0]); }
+  if (has('gilet')) { C.box(0.42, 0.05, 0.03, O, 0, -0.12, 0.185); for (const q of [-1, 1]) C.box(0.05, 0.3, 0.03, O, q * 0.13, 0, 0.175); }
+  if (has('grossechaine')) { for (let i = 0; i < 15; i++) { const a = -1.15 + (i / 14) * 2.3; C.ball(0.027, O, Math.sin(a) * 0.17, 0.14 - Math.cos(a) * 0.16, 0.17 + Math.cos(a) * 0.05); } C.cyl(0.075, 0.075, 0.03, O, 0, -0.07, 0.235, [T3, 0, 0], 22); }
+  if (has('broderie')) { C.geo(new THREE.TorusGeometry(0.1, 0.014, 6, 24), '#ffd166', 0, 0.115, 0.045, [T3 - 0.5, 0, 0]); for (let i = 0; i < 5; i++) C.ball(0.018, '#ffd166', 0, 0.03 - i * 0.055, 0.165 + i * 0.006); }
+  if (has('poulet')) { const P = '#d9822b', Q = '#b5611a'; H.cyl(0.42, 0.36, 0.05, '#ffffff', 0, 0.7, 0, undefined, 28).ball(0.29, P, 0, 0.88, 0, [1.15, 0.85, 1]).ball(0.17, Q, 0, 0.84, 0.24, [1.1, 0.8, 0.8]); for (const q of [-1, 1]) H.ball(0.13, Q, q * 0.26, 0.86, 0.1, [0.8, 1.1, 1.3]).cyl(0.035, 0.05, 0.24, '#fff3dc', q * 0.22, 1.02, -0.16, [-0.7, 0, -q * 0.4], 8).ball(0.05, '#fff3dc', q * 0.27, 1.12, -0.24); for (let i = 0; i < 9; i++) H.ball(0.05, i % 2 ? '#49b857' : '#e8443a', Math.cos(i * 0.7) * 0.35, 0.74, Math.sin(i * 0.7) * 0.33); }
+  if (has('elephant')) { const E = '#ff8a1f', D = '#e56f0c'; H.geo(new THREE.SphereGeometry(0.31, 26, 14, 0, Math.PI * 2, 0, 1.7), E, 0, 0.36, -0.02); for (const q of [-1, 1]) H.ball(0.24, E, q * 0.42, 0.42, -0.06, [0.95, 1.1, 0.25], [0, q * 0.35, 0]).ball(0.17, '#ffd1a1', q * 0.43, 0.41, -0.015, [0.95, 1.1, 0.2], [0, q * 0.35, 0]).ball(0.045, '#ffffff', q * 0.13, 0.54, 0.24).ball(0.024, '#17171c', q * 0.13, 0.54, 0.28).cyl(0.012, 0.03, 0.18, '#ffffff', q * 0.11, 0.4, 0.34, [1.1, 0, 0], 8); for (let i = 0; i < 11; i++) H.ball(0.068 - i * 0.003, i % 2 ? E : D, 0, 0.45 - Math.sin(i * 0.22) * 0.27, 0.27 + i * 0.026); }
+  if (has('echarpe')) { const N = ['#ff8a1f', '#ffffff', '#12875a']; for (let i = 0; i < 18; i++) { const a = (i / 18) * Math.PI * 2; C.ball(0.055, N[(i >> 1) % 3], Math.sin(a) * 0.17, 0.15, Math.cos(a) * 0.15); } for (let i = 0; i < 6; i++) C.box(0.12, 0.055, 0.03, N[i % 3], 0.1, 0.09 - i * 0.055, 0.19); }
+  if (has('gbaka')) { const Y = '#ffd23f', V = '#1a936f', y = -0.18, w = 0.78, d = 0.92; for (const q of [-1, 1]) { C.box(0.05, 0.46, d, Y, q * w / 2, y, 0).box(0.055, 0.09, d, V, q * w / 2, y - 0.1, 0); for (const z of [-0.25, 0.27]) C.box(0.056, 0.15, 0.2, '#24364a', q * w / 2, y + 0.11, z); for (const z of [-0.28, 0.28]) C.cyl(0.12, 0.12, 0.09, '#17171c', q * (w / 2 + 0.02), y - 0.25, z, [0, 0, T3], 18).cyl(0.055, 0.055, 0.1, '#c9ced8', q * (w / 2 + 0.02), y - 0.25, z, [0, 0, T3], 10); C.cyl(0.055, 0.055, 0.03, '#fff7c2', q * 0.27, y - 0.02, d / 2 + 0.03, [T3, 0, 0], 16).box(0.05, 0.5, 0.03, '#8a5530', q * 0.17, 0.1, 0.21).box(0.05, 0.03, 0.42, '#8a5530', q * 0.17, 0.24, 0); } C.box(w, 0.46, 0.05, Y, 0, y, d / 2).box(w, 0.46, 0.05, Y, 0, y, -d / 2).box(w + 0.01, 0.09, 0.056, V, 0, y - 0.1, d / 2).box(w * 0.8, 0.15, 0.056, '#24364a', 0, y + 0.12, d / 2).box(0.34, 0.07, 0.06, '#17171c', 0, y - 0.03, d / 2 + 0.01).box(w + 0.06, 0.07, 0.09, '#3a3a44', 0, y - 0.22, d / 2 + 0.02); }
+  if (has('couronne')) { H.cyl(0.27, 0.25, 0.14, O, 0, 0.6, 0, undefined, 24); for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2; H.geo(new THREE.ConeGeometry(0.075, 0.2, 5), O, Math.sin(a) * 0.255, 0.75, Math.cos(a) * 0.255).ball(0.035, i % 2 ? '#e8443a' : '#12a06a', Math.sin(a) * 0.265, 0.87, Math.cos(a) * 0.265); } }
+  if (has('cape')) { C.box(0.62, 0.95, 0.04, '#e8443a', 0, -0.28, -0.24, [0.12, 0, 0]).box(0.66, 0.07, 0.05, '#ffffff', 0, -0.75, -0.295, [0.12, 0, 0]); for (let i = 0; i < 13; i++) { const a = -2.2 + (i / 12) * 4.4 + Math.PI; C.ball(0.07, '#ffffff', Math.sin(a) * 0.22, 0.17, Math.cos(a) * 0.18); } }
+}
+
 
 /* ————— Matériau commun à tous les personnages ————— */
 let shared: THREE.Material | null = null;
@@ -243,6 +278,8 @@ export class CharacterView {
     const p = poseFor(anim, this.t, this.stride, slow), k = 1 - Math.exp(-dt * (anim === 'run' || anim === 'carryrun' || anim === 'gobble' || anim === 'dance' ? 26 : 14)); const seat = p.r._y?.[0] ?? 0;
     for (let i = 1; i < 17; i++) { const r = p.r[BONES[i][0]], b = this.bones[i].rotation; b.x += ((r?.[0] ?? 0) - b.x) * k; b.y += ((r?.[1] ?? 0) - b.y) * k; b.z += ((r?.[2] ?? 0) - b.z) * k; }
     this.y += (p.y + seat - this.y) * k; this.bones[1].position.y = 0.62 + this.y;
+    { // danse des légendaires : tour complet sur soi-même, et un saut pour le roi
+      const s = skinOf(this.look), go = s?.tier === 2 && anim === 'dance', c = this.t % 1.9, u = Math.min(1, c / 0.95), e = u * u * (3 - 2 * u), root = this.bones[0]; if (go) { root.rotation.y = e * Math.PI * 2; root.position.y = s!.id === 'roi' ? Math.sin(u * Math.PI) * 0.34 : 0; } else { root.rotation.y = 0; root.position.y *= 1 - k; } }
     const f = this.face, q = 1 - Math.exp(-dt * 18); f.mouth += (Math.max(p.mouth, D.smile && p.mouth > 0.1 ? 0.5 : 0) - f.mouth) * q; f.brow += (p.brow + (D.brow ?? 0) * 0.35 - f.brow) * q; f.browTilt += (p.browTilt - (D.brow ?? 0) * 0.28 - f.browTilt) * q; f.lid += (p.lid - f.lid) * q;
     this.blink -= dt; if (this.blink < -0.13) this.blink = 1.5 + Math.random() * 4; const lid = this.blink < 0 ? 1 : f.lid;
     for (const [n, s] of [['L', 1], ['R', -1]] as [string, number][]) { const b = this.bones[B['brow' + n]]; b.position.y = 0.345 + f.brow * 0.022; b.rotation.z = s * f.browTilt; this.bones[B['lid' + n]].rotation.x = -1.35 + lid * 1.75; }

@@ -1,3 +1,4 @@
+import { skinOf } from '../../shared/krikas';
 import type { MiniId } from '../../shared/minis';
 /** Visuels des menus, tirés des vrais personnages et décors du jeu. */
 const files = import.meta.glob('../assets/menu/*.webp', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
@@ -6,4 +7,4 @@ export type GameId = MiniId | 'cache';
 export const panelArt = (g: GameId) => at(g);
 export const softArt = (g: GameId) => at('fond-' + g);
 /** Portrait d'un personnage d'après son look. */
-export const face = (look: number) => at('p' + (look >> 2 < 12 ? look >> 2 : 13));
+export const face = (look: number) => (skinOf(look) ? at('s-' + skinOf(look)!.id) : at('p' + (look >> 2 < 12 ? look >> 2 : 13)));

@@ -5,24 +5,25 @@ import { wide } from './core/view';
 import { get, set, toast, type State } from './core/store';
 import { LocalSession, OnlineSession, type Handlers } from './net/session';
 import type { Action, Role } from '../shared/types';
+import { monCode, recuGain } from './krikas';
 import { cleanName } from '../shared/protocol';
 
 export let game: Game; export const setGame = (g: Game) => { game = g; };
-const fresh: Partial<State> = { result: null, hud: null, verdict: null, paused: false, board: false, panel: null, wheel: null, typing: false, chat: [], error: null };
+const fresh: Partial<State> = { result: null, gain: null, hud: null, verdict: null, paused: false, board: false, panel: null, wheel: null, typing: false, chat: [], error: null };
 const myName = () => cleanName(get().name || 'Joueur');
 
 const handlers: Handlers = {
   snap: (s) => { if (get().screen === 'game') game.onSnap(s); }, events: (e) => { if (get().screen === 'game') game.onEvents(e); },
   result: (result) => { voice.end(); const me = get().hud?.me; set({ result, toasts: [], panel: null, wheel: null, typing: false, paused: false }); game.ctl.release(); audio.play(me && (result.mini ? result.mini.winner === me.id : me.role === result.winner) ? 'win' : 'lose'); },
   lobby: (l, myId) => { const was = get().lobby?.state; set({ lobby: l, myId }); if (l.state === 'game' && was !== 'game') { game.clear(); game.setMap(l.map); set({ ...fresh, screen: 'game', solo: false, map: l.map }); audio.mode = 'game'; voice.begin(l.isPrivate); } else if (l.state === 'count' && l.count !== undefined) audio.play('click'); else if (l.state === 'lobby' && get().screen === 'game' && !get().result) toLobby(); },
-  chat: (m) => { set({ chat: [...get().chat.slice(-30), { ...m, at: Date.now() }] }); audio.play('click'); }, voice: (id, b) => voice.receive(id, b), note: (t) => toast(t, 'bad'),
+  chat: (m) => { set({ chat: [...get().chat.slice(-30), { ...m, at: Date.now() }] }); audio.play('click'); }, voice: (id, b) => voice.receive(id, b), note: (t) => toast(t, 'bad'), gain: recuGain,
   status: (s) => { if (s === 'lost') { set({ offline: true }); } else if (s === 'back') { set({ offline: false }); toast('Connexion rétablie !', 'good'); } else { home(); set({ error: 'La connexion au salon a été perdue.' }); } },
 };
 
 export function startSolo(role: Role | null) { audio.unlock(); wide(); const map = get().mini ?? get().settings.map; game.setMap(map); set({ ...fresh, screen: 'game', solo: true, soloRole: role, map, lobby: null }); audio.mode = 'game'; game.attach(new LocalSession(handlers, { name: myName(), look: get().look, role, players: get().bots + 1, map })); game.ctl.grab(); }
 export async function goOnline(how: 'quick' | 'create' | 'join', o: { isPrivate?: boolean; code?: string } = {}) {
   audio.unlock(); wide(); if (get().busy) return; set({ busy: how === 'create' ? 'Création du salon…' : 'Connexion au salon…', error: null });
-  try { game.session?.leave(); const s = await OnlineSession.open(how, { name: myName(), look: get().look, ...o, code: o.code?.toUpperCase().trim() }, handlers); game.attach(s); set({ ...fresh, screen: get().lobby?.state === 'game' ? 'game' : 'lobby', solo: false }); }
+  try { game.session?.leave(); const compte = await monCode(), s = await OnlineSession.open(how, { name: myName(), look: get().look, ...o, compte, code: o.code?.toUpperCase().trim() }, handlers); game.attach(s); set({ ...fresh, screen: get().lobby?.state === 'game' ? 'game' : 'lobby', solo: false }); }
   catch (e) { console.warn(e); set({ error: how === 'join' ? 'Salon introuvable, complet ou déjà en partie. Vérifie le code.' : 'Le serveur de jeu ne répond pas. Réessaie dans un instant.' }); } finally { set({ busy: null }); }
 }
 export function toLobby() { set({ ...fresh, chat: get().chat, screen: 'lobby' }); game.setMap('boro'); game.clear(); game.ctl.release(); audio.mode = 'menu'; }

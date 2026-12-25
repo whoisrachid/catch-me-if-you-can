@@ -14,13 +14,15 @@ import { face, panelArt, softArt, type GameId } from './art';
 import { BORO_RULES } from './BoroHud';
 import { Keys, VoiceBox } from './Hud';
 import { Btn, Icon } from './kit';
+import { Coin, Missions, Purse, nb } from './Shop';
 import { THUMBS } from './thumbs';
+import { skinOf } from '../../shared/krikas';
 
-const tap = (f: () => void) => () => { audio.unlock(); audio.play('click'); f(); };
+export const tap = (f: () => void) => () => { audio.unlock(); audio.play('click'); f(); };
 /** Le logo : lettres une à une, aux couleurs du pays, et l'éléphant. */
 const Logo = () => <div className="logo" role="img" aria-label="Ivory Guys"><b className="iv">Ivory</b><b className="gu">Guys<Icon i="elephant" s={50} /></b></div>;
-const Bar = ({ t, back, children }: { t: string; back: () => void; children?: ReactNode }) => <header className="bar"><button type="button" className="back" aria-label="Retour" onClick={tap(back)}><Icon i="back" s={26} /></button><h1>{t}</h1><div className="end-slot">{children}</div></header>;
-const Pop = ({ t, children, className = '', above }: { t: string; children: ReactNode; className?: string; above?: boolean }) => <div className={`modal ${above ? 'above' : ''}`}><div className={`sheet ${className}`}><h1>{t}</h1>{children}</div></div>;
+export const Bar = ({ t, back, children }: { t: string; back: () => void; children?: ReactNode }) => <header className="bar"><button type="button" className="back" aria-label="Retour" onClick={tap(back)}><Icon i="back" s={26} /></button><h1>{t}</h1><div className="end-slot">{children}</div></header>;
+export const Pop = ({ t, children, className = '', above }: { t: string; children: ReactNode; className?: string; above?: boolean }) => <div className={`modal ${above ? 'above' : ''}`}><div className={`sheet ${className}`}><h1>{t}</h1>{children}</div></div>;
 
 /** Ce que les menus disent de chaque jeu. */
 const BOTS = [3, 5, 8, 11];
@@ -41,7 +43,7 @@ export function GamePick({ value, onPick }: { value: GameId; onPick: (g: GameId)
   return <div className="pick" onPointerDown={(e) => { x0.current = [e.clientX, e.clientY]; }} onPointerUp={(e) => { const o = x0.current; x0.current = null; if (!o) return; const [dx] = local(e.clientX - o[0], e.clientY - o[1]); if (Math.abs(dx) > 45) go(dx < 0 ? 1 : -1); }}>
     {GAMES.map((g, k) => { const d = ((k - i + n + 1) % n) - 1; return <button type="button" key={g} className={`plate ${d ? 'off' : 'on'} ${Math.abs(d) > 1 ? 'away' : ''}`} style={{ '--k': d } as any} aria-pressed={!d} tabIndex={Math.abs(d) > 1 ? -1 : 0} aria-label={INFO[g].name} onClick={() => { if (d) go(d); }}><img src={panelArt(g)} alt="" draggable={false} /></button>; })}<b className="pname" key={value}>{INFO[value].name}</b></div>;
 }
-const Soft = ({ g }: { g: GameId }) => <div className={`decor ${g}`} style={{ backgroundImage: `url(${softArt(g)})` }} aria-hidden />;
+export const Soft = ({ g }: { g: GameId }) => <div className={`decor ${g}`} style={{ backgroundImage: `url(${softArt(g)})` }} aria-hidden />;
 
 export function MapPick({ value, onPick, locked }: { value: string; onPick: (id: string) => void; locked?: boolean }) {
   return <div className="maps">{Object.values(MAPS).filter((m) => !locked || m.id === value).map((m) => <button type="button" key={m.id} disabled={locked} className={m.id === value ? 'on' : ''} aria-pressed={m.id === value} onClick={tap(() => onPick(m.id))}>{THUMBS[m.id] && <img src={THUMBS[m.id]} alt="" />}<b>{m.name}</b></button>)}</div>;
@@ -49,7 +51,7 @@ export function MapPick({ value, onPick, locked }: { value: string; onPick: (id:
 /** L'accueil : une seule grande action, deux petites, et les réglages rangés dans un coin. */
 export function Menu() {
   const err = useStore((s) => s.error), busy = useStore((s) => s.busy), name = useStore((s) => s.name), look = useStore((s) => s.look);
-  return <main className="home"><Logo /><nav className="corner"><button type="button" className="me" onClick={tap(() => set({ screen: 'look' }))}><img src={face(look)} alt="" /><span>{name || 'Mon perso'}</span></button><Btn kind="quiet" icon="gear" label="Réglages" onClick={() => set({ settingsOpen: true })} /><Btn kind="quiet" icon="info" label="Crédits" onClick={() => set({ credits: true })} /></nav>
+  return <main className="home"><Logo /><nav className="corner"><Purse open /><button type="button" className="me" onClick={tap(() => set({ screen: 'look' }))}><img src={face(look)} alt="" /><span>{name || 'Mon perso'}</span></button><Btn kind="quiet" icon="gear" label="Réglages" onClick={() => set({ settingsOpen: true })} /><Btn kind="quiet" icon="info" label="Crédits" onClick={() => set({ credits: true })} /></nav>
     <nav className="go">{(busy || err) && <p className={`note ${err ? 'bad' : ''}`} role={err ? 'alert' : undefined}>{err ?? busy}</p>}
       {__SOLO__ ? <Btn kind="main" icon="play" className="play" onClick={() => set({ screen: 'solo', error: null })}>Jouer</Btn> : <><Btn kind="main" icon="play" className="play" disabled={!!busy} onClick={() => goOnline('quick')}>Jouer en ligne</Btn><div className="two"><Btn icon="users" disabled={!!busy} onClick={() => set({ screen: 'join', error: null })}>Entre amis</Btn><Btn icon="bot" onClick={() => set({ screen: 'solo', error: null })}>S’entraîner</Btn></div></>}
       <footer className="sign">Jeu fait par <b>@supranegus</b></footer></nav></main>;
@@ -73,9 +75,9 @@ export function Join() {
     <section className="box"><h2>Salons publics</h2><div className="fill">{rooms === null ? <p className="lead">Recherche…</p> : rooms.length ? rooms.map((r) => <button type="button" key={r.code} className="room" onClick={() => goOnline('join', { code: r.code })}><b>{r.map}</b><span>{r.players}/{r.max}</span></button>) : <p className="lead">Aucun pour l’instant. Ouvre le premier !</p>}</div><Btn kind="main" icon="plus" disabled={!!busy} onClick={() => goOnline('create', { isPrivate: false })}>Ouvrir un salon</Btn></section></div></main>;
 }
 export function Look() {
-  const look = useStore((s) => s.look), lobby = useStore((s) => s.lobby), name = useStore((s) => s.name), a = look >> 2, v = look & 3, pick = (l: number) => { set({ look: l }); send('look', l); audio.play('click'); }, done = () => set({ screen: lobby ? 'lobby' : 'menu' });
-  return <main className="scr looker"><Bar t={ARCHETYPES[a]?.name ?? ''} back={done} /><div className="in"><div className="faces">{ARCHETYPES.slice(0, PLAYABLE).map((x, i) => <button type="button" key={x.key} aria-label={x.name} aria-pressed={i === a} className={`f${i % 5} ${i === a ? 'on' : ''}`} onClick={() => pick(i * VARIANTS + v)}><img src={face(i * VARIANTS)} alt="" draggable={false} /></button>)}</div>
-    <div className="wear"><h2>Tenue</h2>{Array.from({ length: VARIANTS }, (_, i) => <button type="button" key={i} aria-label={`Tenue ${i + 1}`} aria-pressed={i === v} className={i === v ? 'on' : ''} onClick={() => pick(a * VARIANTS + i)}>{i + 1}</button>)}</div></div>
+  const look = useStore((s) => s.look), lobby = useStore((s) => s.lobby), name = useStore((s) => s.name), sk = skinOf(look), a = sk ? -1 : look >> 2, v = sk ? -1 : look & 3, pick = (l: number) => { set({ look: l }); send('look', l); audio.play('click'); }, done = () => set({ screen: lobby ? 'lobby' : 'menu' });
+  return <main className="scr looker"><Bar t={sk?.name ?? ARCHETYPES[a]?.name ?? ''} back={done}><Purse open /></Bar><div className="in"><div className="faces">{ARCHETYPES.slice(0, PLAYABLE).map((x, i) => <button type="button" key={x.key} aria-label={x.name} aria-pressed={i === a} className={`f${i % 5} ${i === a ? 'on' : ''}`} onClick={() => pick(i * VARIANTS + Math.max(0, v))}><img src={face(i * VARIANTS)} alt="" draggable={false} /></button>)}</div>
+    <div className="wear"><h2>Tenue</h2>{Array.from({ length: VARIANTS }, (_, i) => <button type="button" key={i} aria-label={`Tenue ${i + 1}`} aria-pressed={i === v} className={i === v ? 'on' : ''} onClick={() => pick((sk ? sk.base >> 2 : a) * VARIANTS + i)}>{i + 1}</button>)}</div></div>
     <footer className="foot">{!lobby && <input id="pseudo" aria-label="Pseudo" value={name} maxLength={16} placeholder="Ton pseudo" autoComplete="off" onChange={(e) => set({ name: (e.target as HTMLInputElement).value })} />}<Btn kind="main" onClick={done}>C’est bon</Btn></footer></main>;
 }
 export function LobbyView() {
@@ -115,8 +117,9 @@ export function SettingsView() {
   return <div className="scr settings"><Soft g="garba" /><Bar t="Réglages" back={() => set({ settingsOpen: false })} /><div className="in pair"><section className="box">{L}</section><section className="box">{B}</section>{level && <section className="box wide">{Pic}</section>}</div></div>;
 }
 export function Results() {
-  const r = useStore((s) => s.result)!, me = useStore((s) => s.hud?.me), solo = useStore((s) => s.solo), name = useStore((s) => s.name), l = useStore((s) => s.lobby), my = solo ? name || 'Joueur' : l?.players.find((p) => p.id === get().myId)?.name, win = me?.role === r.winner;
-  const End = <div className="two"><Btn onClick={solo ? home : toLobby}>{solo ? 'Menu' : 'Salon'}</Btn><Btn kind="main" icon="play" onClick={replay}>Rejouer</Btn></div>;
+  const r = useStore((s) => s.result)!, me = useStore((s) => s.hud?.me), solo = useStore((s) => s.solo), name = useStore((s) => s.name), l = useStore((s) => s.lobby), my = solo ? name || 'Joueur' : l?.players.find((p) => p.id === get().myId)?.name, win = me?.role === r.winner, gain = useStore((s) => s.gain), [more, setMore] = useState(false);
+  if (more && gain) return <Missions close={() => setMore(false)} />;
+  const End = <div className={gain ? 'two three' : 'two'}><Btn onClick={solo ? home : toLobby}>{solo ? 'Menu' : 'Salon'}</Btn>{gain && <button type="button" className="btn won" aria-label={`Tu as gagné ${gain.total} krikas, voir le détail`} onClick={tap(() => setMore(true))}><Coin s={24} /><span>{`+${nb(gain.total)}`}</span></button>}<Btn kind="main" icon="play" onClick={replay}>Rejouer</Btn></div>;
   if (r.mini) {
     const O = r.mini.order, i = O.findIndex((o) => o.id === me?.id), kind = r.mini.kind, pod = [O[1], O[0], O[2]].filter(Boolean);
     return <Pop t={i === 0 ? ({ boro: 'Enjaillement !', manawa: 'Meilleur manawa !' }[kind] ?? 'Ventre plein !') : i < 0 ? 'Terminé' : `${i + 1}e sur ${O.length}`} className={`end ${i === 0 ? 'win' : ''}`}><p className="lead">{r.reason}{r.mini.star && ` Roi de l’ambiance : ${r.mini.star}.`}</p><div className="podwrap"><div className="podium">{pod.map((o) => { const k = O.indexOf(o); return <div key={o.id} className={`p${k} ${o.id === me?.id ? 'me' : ''}`}><img src={face(game.lookOf(o.id))} alt="" /><b>{o.name}</b><i>{k + 1}</i></div>; })}</div>
