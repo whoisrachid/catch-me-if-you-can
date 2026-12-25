@@ -41,6 +41,6 @@ Un seul plat d'attiéké thon, 60 bouchées, 2 minutes au maximum. Il faut s'arr
 - La liste des minijeux est dans `src/shared/minis.ts`.
 
 ## Écran et son
-- **Paysage** : `src/client/core/view.ts` tourne toute la scène si le téléphone est tenu debout. Mesurer l'écran avec `view`, jamais avec `innerWidth`. Le CSS utilise les classes `flat`, `h340`, `w640`… posées par ce fichier.
+- **Paysage** : `src/client/core/view.ts` demande de tourner le téléphone au lancement d’une partie, et bloque le zoom de Safari. Mesurer l’écran avec `view`, jamais avec `innerWidth`.
 - **HUD commun** : `src/client/ui/hudkit.tsx` (bandeau du haut et boutons ronds).
 - **Musique** : `python3 tools/musique.py` la régénère.

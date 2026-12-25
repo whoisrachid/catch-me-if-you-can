@@ -16,7 +16,7 @@ if (saved.settings && !['musee', 'biblio', 'marche', 'mariage'].includes(saved.s
 let s: State = {
   screen: 'menu', busy: null, error: null, name: typeof saved.name === 'string' ? saved.name : '', look: Number.isInteger(saved.look) && saved.look >= 0 && saved.look < 48 ? saved.look : 0,
   settings: { sens: 1, music: 0.5, sound: 0.8, gfx: 'auto', learned: null, invert: false, big: false, left: false, map: 'musee', voice: 0.9, ...(saved.settings ?? {}) }, lobby: null, myId: '', hud: null, result: null, toasts: [], verdict: null, chat: [], paused: false, credits: false, board: false, panel: null, typing: false, solo: false, soloRole: null,
-  touch: matchMedia('(pointer: coarse)').matches, settingsOpen: false, intro: 0, offline: false, fps: 60, map: 'musee', plan: false, mini: null, hear: false, mic: 'off', tx: false, talking: [], heard: [], muted: [],
+  touch: matchMedia('(pointer: coarse)').matches, settingsOpen: false, intro: 0, offline: false, fps: 60, map: 'musee', plan: false, mini: 'boro', hear: false, mic: 'off', tx: false, talking: [], heard: [], muted: [],
 };
 const subs = new Set<() => void>();
 export const get = () => s;

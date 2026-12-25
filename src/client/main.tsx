@@ -2,6 +2,7 @@ import './core/polyfills';
 import '@fontsource/lilita-one';
 import '@fontsource-variable/nunito';
 import './style.css';
+import './menus.css';
 import { createRoot } from 'react-dom/client';
 import { Game } from './game';
 import { get, set } from './core/store';

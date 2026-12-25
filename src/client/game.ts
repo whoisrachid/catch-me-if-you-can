@@ -54,6 +54,7 @@ export class Game {
   private resize() { const { w, h } = view, r = Math.min(devicePixelRatio, this.q.dpr, Math.sqrt(this.q.pixels / (w * h))) * this.ratio; this.gl.setPixelRatio(r); this.gl.setSize(w, h, false); this.cam.aspect = w / h; this.cam.updateProjectionMatrix(); }
 
   /** Branche une partie (locale ou en ligne), ou revient à la vitrine du menu. */
+  lookOf(id: number) { return this.actors.get(id)?.v.look ?? 0; }
   where(id: number) { const a = this.actors.get(id); return a ? { x: a.x, z: a.z } : null; }
   attach(s: Session | null) { this.session = s; this.clear(); }
   clear() { this.falls.clear(); this.boroTime = 0; this.lean = 0; this.frames = []; this.pending = []; this.outbox = []; this.snap = null; this.me = null; this.offset = 0; this.wasLock = false; for (const a of this.actors.values()) a.v.dispose(); this.actors.clear(); for (const b of this.bubbles.values()) b.el.remove(); this.bubbles.clear(); for (const t of this.tags.values()) t.remove(); this.tags.clear(); }
@@ -129,7 +130,7 @@ export class Game {
 
   private camera(dt: number, now: number, playing: boolean) {
     const c = this.cam;
-    if (!playing || !this.me) { const w = view.w > view.h, t = now / 1000, look = get().screen === 'look', p = look ? new THREE.Vector3(ROOF.x + 2.6, 1.25, ROOF.z + 8.6) : new THREE.Vector3(ROOF.x + 5 + Math.sin(t * 0.22) * 0.5, 1.9 + Math.sin(t * 0.37) * 0.12, ROOF.z + 13.4), to = look ? new THREE.Vector3(ROOF.x + (w ? 0.1 : 0.9), w ? 0.72 : 0.2, ROOF.z + (w ? 5.6 : 5.1)) : new THREE.Vector3(ROOF.x - 0.7, w ? -0.55 : -1.6, ROOF.z + 2.6); c.position.lerp(p, 1 - Math.exp(-dt * 5)); if (c.position.distanceTo(p) > 5) c.position.copy(p); c.fov = look ? (w ? 38 : 50) : w ? 44 : 66; c.updateProjectionMatrix(); c.lookAt(to); return; }
+    if (!playing || !this.me) { const w = view.w > view.h, t = now / 1000, look = get().screen === 'look', p = look ? new THREE.Vector3(ROOF.x + 2.6, 1.25, ROOF.z + 8.6) : new THREE.Vector3(ROOF.x + 5 + Math.sin(t * 0.22) * 0.5, 1.9 + Math.sin(t * 0.37) * 0.12, ROOF.z + 13.4), to = look ? new THREE.Vector3(ROOF.x + (w ? 2.05 : 0.95), w ? 0.68 : 0.05, ROOF.z + (w ? 4.6 : 5.1)) : new THREE.Vector3(ROOF.x - 0.7, w ? -0.55 : -1.6, ROOF.z + 2.6); c.position.lerp(p, 1 - Math.exp(-dt * 5)); if (c.position.distanceTo(p) > 5) c.position.copy(p); c.fov = look ? (w ? 38 : 50) : w ? 44 : 66; c.updateProjectionMatrix(); c.lookAt(to); return; }
     if (this.mini) return this.roofCamera(dt, now);
     const a = this.actors.get(this.me.id); if (a) this.focus.lerp(a.v.group.position.clone().setY(a.v.group.position.y * 0.6 + 1.27), 1 - Math.exp(-dt * 20)); const { yaw, pitch, aim } = this.ctl, F = this.focus, fx = Math.sin(yaw), fz = Math.cos(yaw), side = aim ? 0.55 : 0.38;
     const s0 = rayHit(F.x, F.z, F.x - fz * side, F.z + fx * side, this.map.boxes, 2, 0.14), tx = F.x - fz * side * s0 * 0.95, tz = F.z + fx * side * s0 * 0.95, D = aim ? 1.7 : 3.3, cp = Math.cos(pitch), sp = Math.sin(pitch); let want = D * rayHit(tx, tz, tx - fx * D * cp, tz - fz * D * cp, this.map.boxes, 2, 0.16);

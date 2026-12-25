@@ -29,7 +29,7 @@ export class BoroWorld {
   constructor(scene: THREE.Scene, q: Profile) {
     Builder.low = q.low; const G = this.group; scene.add(G); bend.value = 0;
     const flat = () => new THREE.MeshLambertMaterial({ vertexColors: true }), env = curve(flat()), solid = q.simple ? flat() : new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55 });
-    const colors = ['#e4572e', '#1a936f', '#2f6fde', '#8a3ffc', '#c8243c', '#ff8a1f', '#17171c', '#0f7c8a'], signs = curve(new THREE.MeshBasicMaterial({ polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, map: atlas(SIGNS.map((t, i) => [t, colors[i], '#fff'])) }));
+    const colors = ['#e4572e', '#1a936f', '#2f6fde', '#0fa3b1', '#c8243c', '#ff8a1f', '#17171c', '#0f7c8a'], signs = curve(new THREE.MeshBasicMaterial({ polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, map: atlas(SIGNS.map((t, i) => [t, colors[i], '#fff'])) }));
     for (let v = 0; v < 3; v++) { const p = this.street(v), a = p.b.mesh(env, false) as THREE.Mesh, s = new THREE.Mesh(mergeGeometries(p.s)!, signs); a.receiveShadow = false; a.frustumCulled = s.frustumCulled = false; for (let i = v; i < COUNT; i += 3) { const g = new THREE.Group(); g.add(i === v ? a : a.clone(), i === v ? s : s.clone()); this.chunks[i] = g; G.add(g); } }
     // — obstacles, réutilisés
     const bb = new Builder().at(0, 0, 0); for (let i = 0; i < 14; i++) bb.add(new THREE.CylinderGeometry(0.55, 0.55, 1, 10, 1, false, -Math.PI / 2, Math.PI), i % 2 ? '#17171c' : '#ffc928', -6.5 + i, -0.22, 0, [Math.PI / 2, 0, Math.PI / 2]); const bm = bb.mesh(env, false) as THREE.Mesh; bm.frustumCulled = false;
