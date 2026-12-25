@@ -19,7 +19,7 @@ const handlers: Handlers = {
   status: (s) => { if (s === 'lost') { set({ offline: true }); } else if (s === 'back') { set({ offline: false }); toast('Connexion rétablie !', 'good'); } else { home(); set({ error: 'La connexion au salon a été perdue.' }); } },
 };
 
-export function startSolo(role: Role | null) { audio.unlock(); wide(); const map = get().mini ?? get().settings.map; game.setMap(map); set({ ...fresh, screen: 'game', solo: true, soloRole: role, map, lobby: null }); audio.mode = 'game'; game.attach(new LocalSession(handlers, { name: myName(), look: get().look, role, players: 9, map })); game.ctl.grab(); }
+export function startSolo(role: Role | null) { audio.unlock(); wide(); const map = get().mini ?? get().settings.map; game.setMap(map); set({ ...fresh, screen: 'game', solo: true, soloRole: role, map, lobby: null }); audio.mode = 'game'; game.attach(new LocalSession(handlers, { name: myName(), look: get().look, role, players: get().bots + 1, map })); game.ctl.grab(); }
 export async function goOnline(how: 'quick' | 'create' | 'join', o: { isPrivate?: boolean; code?: string } = {}) {
   audio.unlock(); wide(); if (get().busy) return; set({ busy: how === 'create' ? 'Création du salon…' : 'Connexion au salon…', error: null });
   try { game.session?.leave(); const s = await OnlineSession.open(how, { name: myName(), look: get().look, ...o, code: o.code?.toUpperCase().trim() }, handlers); game.attach(s); set({ ...fresh, screen: get().lobby?.state === 'game' ? 'game' : 'lobby', solo: false }); }

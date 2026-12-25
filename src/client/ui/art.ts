@@ -7,4 +7,3 @@ export const panelArt = (g: GameId) => at(g);
 export const softArt = (g: GameId) => at('fond-' + g);
 /** Portrait d'un personnage d'après son look. */
 export const face = (look: number) => at('p' + (look >> 2 < 12 ? look >> 2 : 13));
-export const bigFace = at('perso');

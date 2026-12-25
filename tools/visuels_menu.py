@@ -22,7 +22,7 @@ panel('boro','boro',(0,60,1300,780),(140,54,6),[(C[6],430,112,110,0),(C[10],440,
 panel('garba','garba',(420,40,1500,640),(12,96,66),[(load('mecano'),440,120,108,1),(load('tantie'),430,690,104,0),(load('porte'),520,380,30,0)],(366,262,286))
 panel('cache','musee',(230,0,1460,680),(9,74,112),[(load('touriste'),450,120,92,0),(C[13],460,650,84,0),(C[2],500,394,52,0)])
 for n,b in (('boro','boro'),('garba','garba'),('cache','musee')): Image.open(M+b+'.png').convert('RGB').resize((96,44),Image.LANCZOS).filter(ImageFilter.GaussianBlur(1.6)).save(f'{OUT}fond-{n}.webp',quality=70)
-t=cut('gars2'); t=load('perso'); t.thumbnail((400,760)); t.save(OUT+'perso.webp',quality=82)
+t=cut('gars2'); t=load('perso'); t.thumbnail((400,760))
 o=Image.new('RGB',(1500,760),'#0c4a38'); 
 for i,n in enumerate(['boro','garba','cache']): t=Image.open(OUT+n+'.webp').resize((495,330)); o.paste(t,(i*500,10),t)
 for i,n in enumerate(list(range(12))+[13]): t=Image.open(f'{OUT}p{n}.webp'); o.paste(t.resize((114,114)),(i*115,400),t.resize((114,114)))
