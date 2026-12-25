@@ -99,3 +99,8 @@ input,select{box-sizing:border-box}
 .maps,.roles{padding:5px}select optgroup{background:#fff;color:#111}
 .tall .lobby{gap:10px}.tall .lobby .box{padding:8px 14px 10px}.tall .lobby>section{gap:6px}.tall .lobby .fill{min-height:84px}.tall .lobby .talk .fill{min-height:44px}
 .flat .logo{margin-top:9px}.w350 .bar h1{font-size:22px}.w350 .bar{gap:6px}
+/* le plateau, son nom et la phrase s'empilent toujours : la carte prend ce qui reste, jamais plus */
+.pick{grid-template-rows:auto auto;align-content:center}html:not(.flat):not(.tall) .pick{--pw:min(calc(var(--vw)*54),calc((var(--vh)*100 - var(--rest))*1.46),780px);--rest:calc(206px + var(--st) + var(--sb))}html:not(.flat):not(.tall) .pname{padding-bottom:14px}
+/* sous un gros bouton jaune, l'ombre mange 6 px : même écart visible en hauteur qu'en largeur (12 px) */
+.sheet>.btn.main:not(:last-child){margin-bottom:6px}.flat .sheet>.btn.main:not(:last-child){margin-bottom:11px}.flat .sheet>h1{margin-bottom:4px}.go .play{margin-bottom:7px}.flat .go .play{margin-bottom:9px}.tall .choose .foot{row-gap:18px}.flat .sheet .two{gap:12px}
+html:not(.flat):not(.tall) .lobby .fill{min-height:120px;height:calc(var(--vh)*100 - 320px);max-height:300px}
