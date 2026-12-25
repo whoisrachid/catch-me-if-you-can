@@ -38,6 +38,12 @@ C'est un jeu : dans la vraie vie, monter sur le toit d'un bus tue.
 ## Minijeu : Le dernier garba
 Un seul plat d'attiéké thon, 60 bouchées, 2 minutes au maximum. Il faut s'arrêter pour manger ; arracher le plat donne une bouchée et un élan. Les 10 dernières comptent double.
 - Règles et réglages : `src/shared/garba/`. Décor : `src/client/render/garba.ts`. Interface : `src/client/ui/GarbaHud.tsx`. Équilibre : `npx tsx tests/garba.test.ts`.
+
+## Minijeu : Manawa Run
+Les manawa (aides maçons) montent l'attiéké aux chefs maçons, tout en haut du chantier. Un chef pour deux joueurs. Il faut une demi-bassine pour servir ; parmi ceux qui ont servi, la bassine la plus pleine gagne.
+- Règles et réglages : `src/shared/manawa/site.ts` (parcours, obstacles, un pas de déplacement) et `sim.ts`. Les obstacles sont calculés à partir du tirage de la partie : rien à envoyer sur le réseau.
+- Décor : `src/client/render/manawa.ts`. Interface : `src/client/ui/ManawaHud.tsx`. Équilibre : `npx tsx tests/manawa.test.ts`.
+
 - La liste des minijeux est dans `src/shared/minis.ts`.
 
 ## Écran et son

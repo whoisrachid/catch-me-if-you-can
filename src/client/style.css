@@ -79,3 +79,6 @@ body.lefty .zone.move{left:auto;right:0}body.lefty .zone.aim{right:auto;left:0}b
 .top{grid-template-columns:auto minmax(0,1fr) auto}.tl>*,.tr>*,.hud .btn.round{flex:none}.w480 .top{grid-template-columns:1fr}.w480 .mid,.w480 .tl{display:none}
 
 .h340 .hud .chip div{width:70px}.h340 .hud .chip span{font-size:13px}.h340 .card.count .pips{display:none}.flat .card .pips{max-width:92px;flex-wrap:nowrap;gap:3px}.flat .card .pips i{width:5px;height:5px}
+/* Manawa Run : la jauge d'attiéké, avec son repère de la demi-bassine */
+.manawa .chip>.ic{color:#ffe59a}.manawa .chip.low>.ic{color:#ff8a7d}.half{position:relative}.half::after{content:"";position:absolute;left:50%;top:0;bottom:0;width:2px;margin-left:-1px;background:#fff}
+.manawa.served .jump{visibility:hidden}

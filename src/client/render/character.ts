@@ -226,6 +226,8 @@ export class CharacterView {
   group = new THREE.Group(); private bones: THREE.Bone[] = []; private mesh!: THREE.SkinnedMesh; look = -1; anim: Anim = 'idle';
   private t = Math.random() * 50; private stride = Math.random() * 6; private y = 0; private face = { mouth: 0.25, brow: 0, browTilt: 0, lid: 0 }; private blink = 2; private held: THREE.Mesh | null = null; private heldKind = ''; private far = false;
   constructor(look: number, near = false) { this.far = !near; BONES.forEach(([, p, x, y, z]) => { const b = new THREE.Bone(); b.position.set(x, y, z); this.bones.push(b); if (p) this.bones[B[p]].add(b); }); this.group.add(this.bones[0]); this.setLook(look); }
+  /** L'os de la tête : c'est là que se pose une bassine ou un casque. */
+  get head(): THREE.Object3D { return this.bones[B.head]; }
   setLook(look: number) {
     if (look === this.look) return; this.look = look; this.rebuild(); }
   /** Refait le maillage (changement de tenue ou de qualité). */

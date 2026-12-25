@@ -5,7 +5,7 @@ import type { Action } from '../../shared/types';
 
 /** Clavier, souris et tactile. On lit la position des touches : ZQSD et WASD marchent tous les deux. */
 export class Controls {
-  keys = new Set<string>(); yaw = 0; pitch = 0.18; joy = { x: 0, y: 0 }; touchRun = false; jumpAt = 0; aim = false; private dragging = false; private pausedAt = 0; locked = false; act: (a: Action) => void = () => {};
+  keys = new Set<string>(); yaw = 0; pitch = 0.18; /** dernière fois que le joueur a tourné la caméra lui-même */ turnedAt = 0; joy = { x: 0, y: 0 }; touchRun = false; jumpAt = 0; aim = false; private dragging = false; private pausedAt = 0; locked = false; act: (a: Action) => void = () => {};
   constructor(private el: HTMLElement) {
     addEventListener('keydown', (e) => this.key(e)); addEventListener('keyup', (e) => { this.keys.delete(e.code); if (e.code === 'KeyC' && !get().solo) void voice.hold(false); if (e.code === 'Tab') set({ board: false }); }); addEventListener('blur', () => { this.keys.clear(); if (!get().touch && get().mic === 'on') void voice.hold(false); set({ board: false }); });
     el.addEventListener('mousedown', (e) => { if (get().screen !== 'game' || get().touch) return; audio.unlock(); if (e.button === 2) this.aim = true; else if (e.button === 0) { this.dragging = true; this.grab(); } });
@@ -14,7 +14,7 @@ export class Controls {
     addEventListener('mousemove', (e) => { if (get().screen === 'game' && (this.locked || this.dragging)) this.look(e.movementX, e.movementY); });
     document.addEventListener('pointerlockchange', () => { const l = document.pointerLockElement === el; if (this.locked && !l && get().screen === 'game' && !get().typing && !get().result && !get().panel && !get().paused && get().mic !== 'ask') { this.pausedAt = performance.now(); set({ paused: true }); } this.locked = l; });
   }
-  look(dx: number, dy: number, k = 1) { const s = get().settings, v = 0.0024 * s.sens * k * (this.aim ? 0.5 : 1); this.yaw -= Math.max(-200, Math.min(200, dx)) * v; this.pitch = Math.max(-0.75, Math.min(1.05, this.pitch + dy * v * (s.invert ? -1 : 1))); }
+  look(dx: number, dy: number, k = 1) { if (Math.abs(dx) > 0.5) this.turnedAt = performance.now(); const s = get().settings, v = 0.0024 * s.sens * k * (this.aim ? 0.5 : 1); this.yaw -= Math.max(-200, Math.min(200, dx)) * v; this.pitch = Math.max(-0.75, Math.min(1.05, this.pitch + dy * v * (s.invert ? -1 : 1))); }
   /** Capture la souris ; si le navigateur refuse, on tourne la caméra en glissant. */
   grab() { if (get().touch) return; try { const p = this.el.requestPointerLock() as unknown as Promise<void> | undefined; p?.catch?.(() => {}); } catch { /* glisser pour tourner */ } }
   release() { if (document.pointerLockElement) document.exitPointerLock(); this.keys.clear(); this.aim = false; }

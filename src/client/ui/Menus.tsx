@@ -24,10 +24,11 @@ const Pop = ({ t, children, className = '', above }: { t: string; children: Reac
 
 /** Ce que les menus disent de chaque jeu. */
 const BOTS = [3, 5, 8, 11];
-const GAMES: GameId[] = ['boro', 'garba', 'cache'];
+const GAMES: GameId[] = ['boro', 'garba', 'manawa', 'cache'];
 const INFO: Record<GameId, { name: string; goal: string; rules: string[]; note?: string }> = {
   boro: { name: MINIS.boro, goal: 'Reste sur le toit du bus. Le dernier à bord gagne.', rules: BORO_RULES, note: 'Dans la vraie vie, on reste dans le bus !', },
   garba: { name: MINIS.garba, goal: 'Un seul plat pour tous. Mange plus que les autres.', rules: ['Attrape le plat, puis arrête-toi pour manger.', 'L’arracher donne une bouchée et un élan pour fuir. Coincé ? Lance-le !', 'Saute par-dessus l’huile. Le piment fait courir vite, sans pouvoir manger.', 'Les 10 dernières bouchées comptent double.'], },
+  manawa: { name: MINIS.manawa, goal: 'Monte l’attiéké aux chefs maçons, sans le renverser.', rules: ['Grimpe jusqu’au toit, ta bassine sur la tête, et sers un chef encore libre.', 'Chaque choc et chaque chute renversent de l’attiéké. Tantie peut te resservir.', 'Il faut au moins une demi-bassine. Un chef ne mange qu’une fois !', 'Parmi ceux qui ont servi, la bassine la plus pleine gagne.'], note: 'Manawa : l’aide maçon, celui qui porte tout sur le chantier.' },
   cache: { name: 'Cache-cache', goal: 'Fais-toi passer pour un visiteur, ou démasque les intrus.', rules: ['Caméléon : imite les visiteurs et libère tes complices avec la clé dorée.', 'Limier : observe, questionne, puis attrape. Un vrai visiteur attrapé, c’est une gaffe.', 'Les Caméléons gagnent si la moitié est encore libre à la fin.'], },
 };
 const gameOf = (map: string): GameId => (isMini(map) ? map : 'cache');
@@ -38,7 +39,7 @@ export function GamePick({ value, onPick }: { value: GameId; onPick: (g: GameId)
   const i = GAMES.indexOf(value), n = GAMES.length, x0 = useRef<[number, number] | null>(null), go = (d: number) => { audio.play('click'); onPick(GAMES[(i + d + n) % n]); };
   useEffect(() => { const k = (e: KeyboardEvent) => { if (e.code === 'ArrowLeft') go(-1); else if (e.code === 'ArrowRight') go(1); }; addEventListener('keydown', k); return () => removeEventListener('keydown', k); });
   return <div className="pick" onPointerDown={(e) => { x0.current = [e.clientX, e.clientY]; }} onPointerUp={(e) => { const o = x0.current; x0.current = null; if (!o) return; const [dx] = local(e.clientX - o[0], e.clientY - o[1]); if (Math.abs(dx) > 45) go(dx < 0 ? 1 : -1); }}>
-    {GAMES.map((g, k) => { const d = ((k - i + n + 1) % n) - 1; return <button type="button" key={g} className={`plate ${d ? 'off' : 'on'}`} style={{ '--k': d } as any} aria-pressed={!d} aria-label={INFO[g].name} onClick={() => { if (d) go(d); }}><img src={panelArt(g)} alt="" draggable={false} /></button>; })}<b className="pname" key={value}>{INFO[value].name}</b></div>;
+    {GAMES.map((g, k) => { const d = ((k - i + n + 1) % n) - 1; return <button type="button" key={g} className={`plate ${d ? 'off' : 'on'} ${Math.abs(d) > 1 ? 'away' : ''}`} style={{ '--k': d } as any} aria-pressed={!d} tabIndex={Math.abs(d) > 1 ? -1 : 0} aria-label={INFO[g].name} onClick={() => { if (d) go(d); }}><img src={panelArt(g)} alt="" draggable={false} /></button>; })}<b className="pname" key={value}>{INFO[value].name}</b></div>;
 }
 const Soft = ({ g }: { g: GameId }) => <div className={`decor ${g}`} style={{ backgroundImage: `url(${softArt(g)})` }} aria-hidden />;
 
@@ -117,8 +118,8 @@ export function Results() {
   const r = useStore((s) => s.result)!, me = useStore((s) => s.hud?.me), solo = useStore((s) => s.solo), name = useStore((s) => s.name), l = useStore((s) => s.lobby), my = solo ? name || 'Joueur' : l?.players.find((p) => p.id === get().myId)?.name, win = me?.role === r.winner;
   const End = <div className="two"><Btn onClick={solo ? home : toLobby}>{solo ? 'Menu' : 'Salon'}</Btn><Btn kind="main" icon="play" onClick={replay}>Rejouer</Btn></div>;
   if (r.mini) {
-    const O = r.mini.order, i = O.findIndex((o) => o.id === me?.id), boro = r.mini.kind === 'boro', pod = [O[1], O[0], O[2]].filter(Boolean);
-    return <Pop t={i === 0 ? (boro ? 'Enjaillement !' : 'Ventre plein !') : i < 0 ? 'Terminé' : `${i + 1}e sur ${O.length}`} className={`end ${i === 0 ? 'win' : ''}`}><p className="lead">{r.reason}{r.mini.star && ` Roi de l’ambiance : ${r.mini.star}.`}</p><div className="podwrap"><div className="podium">{pod.map((o) => { const k = O.indexOf(o); return <div key={o.id} className={`p${k} ${o.id === me?.id ? 'me' : ''}`}><img src={face(game.lookOf(o.id))} alt="" /><b>{o.name}</b><i>{k + 1}</i></div>; })}</div>
+    const O = r.mini.order, i = O.findIndex((o) => o.id === me?.id), kind = r.mini.kind, pod = [O[1], O[0], O[2]].filter(Boolean);
+    return <Pop t={i === 0 ? ({ boro: 'Enjaillement !', manawa: 'Meilleur manawa !' }[kind] ?? 'Ventre plein !') : i < 0 ? 'Terminé' : `${i + 1}e sur ${O.length}`} className={`end ${i === 0 ? 'win' : ''}`}><p className="lead">{r.reason}{r.mini.star && ` Roi de l’ambiance : ${r.mini.star}.`}</p><div className="podwrap"><div className="podium">{pod.map((o) => { const k = O.indexOf(o); return <div key={o.id} className={`p${k} ${o.id === me?.id ? 'me' : ''}`}><img src={face(game.lookOf(o.id))} alt="" /><b>{o.name}</b><i>{k + 1}</i></div>; })}</div>
       <ol>{O.slice(3).map((o, k) => <li key={o.id} className={o.id === me?.id ? 'me' : ''}><em>{k + 4}</em><b>{o.name}</b><span>{o.val}</span></li>)}</ol></div>{End}</Pop>;
   }
   return <Pop t={win ? 'Victoire !' : 'Défaite…'} className={`end ${win ? 'win' : ''}`}><p className="lead">{r.reason}</p><div className="stats"><div><b>{r.survivors}/{r.faux}</b>libres</div><div><b>{r.arrests}</b>captures</div><div><b>{r.escapes}</b>évasions</div></div>

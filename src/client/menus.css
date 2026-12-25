@@ -104,3 +104,4 @@ input,select{box-sizing:border-box}
 /* sous un gros bouton jaune, l'ombre mange 6 px : même écart visible en hauteur qu'en largeur (12 px) */
 .sheet>.btn.main:not(:last-child){margin-bottom:6px}.flat .sheet>.btn.main:not(:last-child){margin-bottom:11px}.flat .sheet>h1{margin-bottom:4px}.go .play{margin-bottom:7px}.flat .go .play{margin-bottom:9px}.tall .choose .foot{row-gap:18px}.flat .sheet .two{gap:12px}
 html:not(.flat):not(.tall) .lobby .fill{min-height:120px;height:calc(var(--vh)*100 - 320px);max-height:300px}
+.plate.away{visibility:hidden}

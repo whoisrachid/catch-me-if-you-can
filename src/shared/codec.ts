@@ -5,7 +5,7 @@ import { STRIDE, type Input, type Me, type Snap } from './types';
  * un visiteur assis ne coûte rien. Le canal est fiable et ordonné, rien ne peut se perdre.
  */
 export type Wire = [tick: number, full: 0 | 1, chars: Uint8Array, hud: object | 0, me: object | 0, body: Uint8Array | 0];
-const REC = 10;
+const REC = 11;
 type Hud = Omit<Snap, 'e' | 'me' | 't'>;
 
 /** Différence de premier niveau entre deux objets ; null signale un champ disparu. */
@@ -22,8 +22,8 @@ export class CharEncoder {
   encode(e: number[]) {
     const n = e.length / STRIDE, all = new Uint8Array(n * REC), ch: number[] = [];
     for (let i = 0; i < n; i++) {
-      const o = i * STRIDE, p = i * REC, x = Math.round(e[o + 2] * 100), z = Math.round(e[o + 4] * 100);
-      all[p] = e[o]; all[p + 1] = e[o + 1]; all[p + 2] = x & 255; all[p + 3] = x >> 8; all[p + 4] = z & 255; all[p + 5] = z >> 8; all[p + 6] = Math.min(255, Math.round(e[o + 3] * 100)); all[p + 7] = Math.round((e[o + 5] / (Math.PI * 2)) * 256) & 255; all[p + 8] = e[o + 6]; all[p + 9] = e[o + 7];
+      const o = i * STRIDE, p = i * REC, x = Math.round(e[o + 2] * 100), z = Math.round(e[o + 4] * 100), y = Math.round(Math.max(0, e[o + 3]) * 100);
+      all[p] = e[o]; all[p + 1] = e[o + 1]; all[p + 2] = x & 255; all[p + 3] = x >> 8; all[p + 4] = z & 255; all[p + 5] = z >> 8; all[p + 6] = y & 255; all[p + 10] = y >> 8; all[p + 7] = Math.round((e[o + 5] / (Math.PI * 2)) * 256) & 255; all[p + 8] = e[o + 6]; all[p + 9] = e[o + 7];
       const s = String.fromCharCode(...all.subarray(p, p + REC)); if (this.last.get(e[o]) !== s) { this.last.set(e[o], s); ch.push(i); }
     }
     this.full = all; this.delta = new Uint8Array(ch.length * REC); ch.forEach((i, k) => this.delta.set(all.subarray(i * REC, i * REC + REC), k * REC));
@@ -44,7 +44,7 @@ export class Decoder {
   private chars = new Map<number, number[]>(); private hud: Record<string, any> = {}; private me: Record<string, any> | null = null; private body: Record<string, number> = {};
   decode([t, full, ch, hud, me, body]: Wire): Snap {
     if (full) { this.chars.clear(); this.hud = {}; this.me = null; }
-    for (let p = 0; p + REC <= ch.length; p += REC) this.chars.set(ch[p], [ch[p], ch[p + 1], (ch[p + 2] | (ch[p + 3] << 8)) / 100, ch[p + 6] / 100, (ch[p + 4] | (ch[p + 5] << 8)) / 100, (ch[p + 7] / 256) * Math.PI * 2, ch[p + 8], ch[p + 9]]);
+    for (let p = 0; p + REC <= ch.length; p += REC) this.chars.set(ch[p], [ch[p], ch[p + 1], (ch[p + 2] | (ch[p + 3] << 8)) / 100, (ch[p + 6] | (ch[p + 10] << 8)) / 100, (ch[p + 4] | (ch[p + 5] << 8)) / 100, (ch[p + 7] / 256) * Math.PI * 2, ch[p + 8], ch[p + 9]]);
     const merge = (o: Record<string, any>, d: object) => { const r = { ...o }; for (const [k, v] of Object.entries(d)) if (v === null) delete r[k]; else r[k] = v; return r; };
     if (hud) this.hud = merge(this.hud, hud); if (me) this.me = merge(this.me ?? {}, me);
     if (body) { const d = new DataView(body.buffer, body.byteOffset, body.byteLength), f = (i: number) => d.getFloat32(i * 4, true); this.body = { x: f(0), y: f(1), z: f(2), vy: f(3), yaw: f(4), seq: d.getUint32(body.byteLength - 4, true) }; if (body.byteLength > 24) Object.assign(this.body, { vx: f(5), vz: f(6), stun: f(7) }); }
