@@ -4,6 +4,7 @@ import { B, ROOF, forceAt, obstacleZ, type RoadEv } from '../../shared/boro/road
 import type { Profile } from '../core/quality';
 import { CharacterView } from './character';
 import { Builder } from './geo';
+import { Skyline } from './skyline';
 import { palm, passer } from './street';
 
 const ROAD = -2.9, LEN = 48, COUNT = 5, SKY = '#8fd3f7';
@@ -24,7 +25,7 @@ function curve<T extends THREE.Material>(m: T): T {
 
 /** Le bus, la rue qui défile et les obstacles. Même forme que `World` pour la boucle du jeu. */
 export class BoroWorld {
-  private group = new THREE.Group(); private chunks: THREE.Group[] = []; private bumps: THREE.Object3D[] = []; private trees: THREE.Object3D[] = []; private wheels: THREE.Object3D[] = []; private boy: CharacterView; private blobs: THREE.InstancedMesh | null = null; private blobN = 0; private m4 = new THREE.Matrix4(); private hemi: THREE.HemisphereLight; private sun: THREE.DirectionalLight; private odo = 0; private last = 0;
+  private group = new THREE.Group(); private chunks: THREE.Group[] = []; private bumps: THREE.Object3D[] = []; private trees: THREE.Object3D[] = []; private wheels: THREE.Object3D[] = []; private boy: CharacterView; private blobs: THREE.InstancedMesh | null = null; private blobN = 0; private m4 = new THREE.Matrix4(); private hemi: THREE.HemisphereLight; private sun: THREE.DirectionalLight; private odo = 0; readonly sky: Skyline; /** accueil : la rue se prolonge derrière le bus, jusqu'au pont */ rest = true; private last = 0;
   readonly seen = new Set<number>([0]);
   constructor(scene: THREE.Scene, q: Profile) {
     Builder.low = q.low; const G = this.group; scene.add(G); bend.value = 0;
@@ -40,6 +41,7 @@ export class BoroWorld {
     this.bus(solid, G); this.boy = new CharacterView(7 * 4 + 1); this.boy.group.position.set(ROOF.x - ROOF.w - 0.42, ROAD + 0.62, ROOF.z + 3.3); this.boy.group.rotation.y = -Math.PI / 2; G.add(this.boy.group);
     this.hemi = new THREE.HemisphereLight('#fff8ee', '#d9b38c', q.simple ? 2.7 : 2.2); this.sun = new THREE.DirectionalLight('#fff0d2', 2.2); this.sun.position.set(ROOF.x + 6, 16, ROOF.z + 7); this.sun.target.position.set(ROOF.x, 0, ROOF.z); this.sun.castShadow = q.shadow > 0; this.sun.shadow.mapSize.set(q.shadow || 1, q.shadow || 1); const s = this.sun.shadow.camera; s.left = s.bottom = -9; s.right = s.top = 9; s.near = 1; s.far = 40; this.sun.shadow.bias = -0.0006; this.sun.shadow.normalBias = 0.03; G.add(this.hemi, this.sun, this.sun.target);
     if (!q.shadow) { this.blobs = new THREE.InstancedMesh(new THREE.CircleGeometry(0.32, 12).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#2a1408', transparent: true, opacity: 0.3, depthWrite: false }), 40); this.blobs.frustumCulled = false; G.add(this.blobs); }
+    this.sky = new Skyline(G, ROOF.x + 1.5, ROAD - 1.6, ROOF.z - 84);
     scene.background = new THREE.Color(SKY); scene.fog = new THREE.Fog(SKY, 55, 125);
   }
 
@@ -89,7 +91,7 @@ export class BoroWorld {
   drive(dt: number, t: number, evs: RoadEv[]) {
     if (this.blobs) { this.blobs.count = this.blobN; this.blobs.instanceMatrix.needsUpdate = true; this.blobN = 0; }
     this.odo = Math.abs(t - this.last) < 1 ? this.odo + Math.max(0, t - this.last) * B.speed : t * B.speed; this.last = t; const total = LEN * COUNT;
-    this.chunks.forEach((c, i) => { const z = ((((i * LEN - this.odo) % total) + total) % total) - LEN * 1.1; c.position.z = ROOF.z + z; }); for (const w of this.wheels) w.rotation.x = this.odo / 0.48;
+    this.chunks.forEach((c, i) => { const z = ((((i * LEN - this.odo) % total) + total) % total) - LEN * (this.rest ? 2.6 : 1.1); c.position.z = ROOF.z + z; }); for (const w of this.wheels) w.rotation.x = this.odo / 0.48;
     const f = forceAt(evs, t + 0.55)[0]; bend.value += (-f * 0.00008 - bend.value) * (1 - Math.exp(-dt * 3));
     let bi = 0, ti = 0; for (const o of [...this.bumps, ...this.trees]) o.visible = false;
     for (const [, k, t0, , dir] of evs) { const z = obstacleZ(t0, t); if (z < ROOF.z - 45 || z > ROOF.z + 110) continue; if (k === 'bosse' && bi < 4) { const o = this.bumps[bi++]; o.visible = true; o.position.set(ROOF.x, ROAD, z); } else if (k === 'branche' && ti < 4) { const o = this.trees[ti++]; o.visible = true; o.position.set(ROOF.x, 0, z); o.rotation.y = dir > 0 ? 0 : Math.PI; } }
