@@ -1,6 +1,6 @@
 # Ivory Guys
 
-Jeu multijoueur 3D dans le navigateur. Quatre maps, jusqu'à 16 joueurs, bots inclus.
+Jeu crée par Rachid Jalloh (@supranegus)
 
 ## Lancer
 ```
