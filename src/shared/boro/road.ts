@@ -30,11 +30,11 @@ export function makeRoad(rng: Rng): RoadEv[] {
   const out: RoadEv[] = []; let t = B.wait + 3, id = 0, last: EvKind | '' = ''; const end = B.wait + B.time - 3;
   while (t < end) {
     const lv = (t - B.wait) / B.time; let k: EvKind; do k = rng.pick(['virage', 'virage', 'virage', 'frein', 'gaz', 'bosse', 'bosse', 'branche', 'branche'] as const); while (k === last && k !== 'virage'); last = k;
-    const dir = rng.chance(0.5) ? 1 : -1, p = 16 + lv * 19 + rng.range(0, 2);
+    const dir = rng.chance(0.5) ? 1 : -1, p = 17 + lv * 20.5 + rng.range(0, 2);
     if (k === 'virage') { const d = rng.range(1.9, 2.6); out.push([id++, k, t, d, dir, p]); if (lv > 0.45 && rng.chance(0.45)) out.push([id++, 'bosse', t + d * 0.6, 0, dir, 1]); t += d; }
     else if (k === 'frein' || k === 'gaz') { out.push([id++, k, t, 1.1, 1, p * 1.15]); t += 1.1; }
     else { out.push([id++, k, t, 0, dir, 1]); t += 0.5; if (k === 'branche' && lv > 0.3 && rng.chance(0.4)) { t += 0.75; out.push([id++, k, t, 0, -dir, 1]); t += 0.4; } }
-    t += 2.4 - lv * 1.5 + rng.range(0, 0.6);
+    t += 2.2 - lv * 1.45 + rng.range(0, 0.6);
   }
   return out.sort((a, b) => a[2] - b[2]);
 }

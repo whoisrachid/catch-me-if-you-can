@@ -21,7 +21,7 @@ export class BoroSim {
     mix.forEach((i, k) => (order[i] = k));
     seats.forEach((s, i) => {
       const k = order[i], x = ROOF.x + ((k % 3) - 1) * 1.35, z = ROOF.z + (rows > 1 ? (Math.floor(k / 3) / (rows - 1) - 0.5) * Math.min(9, rows * 1.8) : 0);
-      const c: Rider = { id: i + 1, key: s.key, name: s.name, bot: s.bot, human: !s.bot, look: s.look, b: { x, y: 0, z, vy: 0, yaw: 0, vx: 0, vz: 0, stun: 0 }, seq: 0, queue: [], last: null, p: { role: 'faux' }, dance: false, style: 0, total: 0, cd: 0, hang: 0, taps: 0, used: false, out: 0, pushes: 0, by: null, anim: 'idle', animT: 0, sayT: 0, ai: { skill: r.range(0.35, 0.95), plan: 'calme', until: 0, tx: x, tz: z, jumped: -1, tap: 0 } };
+      const c: Rider = { id: i + 1, key: s.key, name: s.name, bot: s.bot, human: !s.bot, look: s.look, b: { x, y: 0, z, vy: 0, yaw: 0, vx: 0, vz: 0, stun: 0 }, seq: 0, queue: [], last: null, p: { role: 'faux' }, dance: false, style: 0, total: 0, cd: 0, hang: 0, taps: 0, used: false, out: 0, pushes: 0, by: null, anim: 'idle', animT: 0, sayT: 0, ai: { skill: r.range(0.5, 1), plan: 'calme', until: 0, tx: x, tz: z, jumped: -1, tap: 0 } };
       this.riders.push(c); this.byKey.set(s.key, c);
     });
     this.emit({ t: 'sfx', s: 'klaxon', x: ROOF.x, z: ROOF.z + 8 });
@@ -107,7 +107,7 @@ export class BoroSim {
       else if (Math.hypot(ai.tx - b.x, ai.tz - b.z) > 0.4) { mx = ai.tx - b.x; mz = ai.tz - b.z; }
     }
     // pousser quand la poussée envoie quelqu'un vers le bord
-    if (c.cd <= 0 && T > B.wait + 2 && r.chance(0.03 + ai.skill * 0.03)) { const f = c.style >= 100, k = this.riders.find((q) => { if (q === c || q.out || q.hang) return false; const dx = q.b.x - b.x, dz = q.b.z - b.z, d = Math.hypot(dx, dz); if (d > (f ? 2.2 : 1.3)) return false; return f || (dx * Math.sin(b.yaw) + dz * Math.cos(b.yaw)) / d > 0.5 && dx * (q.b.x - ROOF.x) > -0.1; }); if (k) this.push(c); }
+    if (c.cd <= 0 && T > B.wait + 2 && r.chance(0.038 + ai.skill * 0.04)) { const f = c.style >= 100, k = this.riders.find((q) => { if (q === c || q.out || q.hang) return false; const dx = q.b.x - b.x, dz = q.b.z - b.z, d = Math.hypot(dx, dz); if (d > (f ? 2.2 : 1.3)) return false; return f || (dx * Math.sin(b.yaw) + dz * Math.cos(b.yaw)) / d > 0.5 && dx * (q.b.x - ROOF.x) > -0.1; }); if (k) this.push(c); }
     const l = Math.hypot(mx, mz); return { seq: 0, mx: l > 0.05 ? mx / l : 0, mz: l > 0.05 ? mz / l : 0, run: false, jump };
   }
 
