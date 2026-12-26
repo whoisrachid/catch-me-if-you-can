@@ -1,7 +1,7 @@
 import { rayHit } from '../collision';
 import { DT } from '../config';
 import { Rng } from '../rng';
-import { EMOTES, PHRASES, animId, type Action, type Anim, type Body, type GameEvent, type Input, type Me, type Result, type Snap } from '../types';
+import { EMOTES, PHRASES, animId, posee, type Action, type Anim, type Body, type GameEvent, type Input, type Me, type Result, type Snap } from '../types';
 import type { Seat } from '../sim/sim';
 import { COUNTER, G, GARBA, OIL, PIMENTS, SOLIDS, TABLES, YARD, inOil, plateAt, stepYard, type Plate } from './yard';
 
@@ -57,7 +57,7 @@ export class GarbaSim {
     this.tickN++; const T = this.t; if (this.result) return; if (!this.told.started && T >= G.wait - 0.9) { this.told.started = true; this.emit({ t: 'news', text: 'Tantie lance le dernier plat !' }); this.sfx('start', { x: YARD.x, z: YARD.z }); }
     for (const c of this.eaters) {
       c.cd = Math.max(0, c.cd - DT); c.animT = Math.max(0, c.animT - DT); const i = c.bot ? this.think(c, T) : c.queue.shift() ?? null; if (i && !c.bot) { c.seq = i.seq; c.last = i; } const m = i ?? (c.last ? { ...c.last, jump: false } : null), b = c.b, go = !!m && Math.hypot(m.mx, m.mz) > 0.05, has = this.plate.by === c.id;
-      if (go || m?.jump || b.stun > T) { c.dance = false; c.eat = 0; if (go) c.animT = Math.min(c.animT, 0.35); }
+      if (go || m?.jump || b.stun > T) { c.dance = false; c.eat = 0; if (posee(c.anim)) c.animT = 0; else if (go) c.animT = Math.min(c.animT, 0.35); }
       if (stepYard(b, m?.mx ?? 0, m?.mz ?? 0, !!m?.jump, has, c.shield, c.hot, T)) { this.sfx('glisse', b); c.eat = 0; c.dance = false; if (has) { const a = Math.atan2(b.vx, b.vz) + this.rng.range(-0.5, 0.5); this.drop(c, free(b.x + Math.sin(a) * 4.5, b.z + Math.cos(a) * 4.5), 0.8); this.emit({ t: 'news', text: `${c.name} a glissé dans l’huile !` }); } }
       if (T > G.wait) for (let k = 0; k < 2; k++) if (this.pims[k] <= T && b.stun <= T && Math.hypot(b.x - PIMENTS[k][0], b.z - PIMENTS[k][1]) < 0.7) { this.pims[k] = T + G.pimBack; c.hot = T + G.hotTime; c.eat = 0; this.sfx('panic', b); }
       if (c.eat && T >= c.eat) { c.eat = T + G.bite; this.bite(c); if (this.left <= 0) break; }

@@ -1,15 +1,21 @@
 import { useEffect, useRef } from 'react';
-import { EMOTES, PHRASES } from '../../shared/types';
+import { emoOf } from '../../shared/krikas';
+import { EMOTES, LIBRES, PHRASES } from '../../shared/types';
 import { audio } from '../core/audio';
 import { get, set, useStore } from '../core/store';
 import { local } from '../core/view';
+import { maRoulette } from '../krikas';
+import { geste } from './art';
 import { Icon, act } from './kit';
+
+/** Le petit dessin d'une emote : une icône, ou sa vignette si elle s'achète. */
+export const Geste = ({ i, s }: { i: number; s: number }) => (i < LIBRES ? <Icon i={EMOTES[i].anim} s={s} /> : <img className={`geste q${emoOf(i)!.tier}`} src={geste(i)} alt="" draggable={false} style={{ width: s + 8, height: s + 8 }} />);
 
 export type WheelKind = 'emotes' | 'phrases';
 /** Huit directions, en partant du haut, dans le sens des aiguilles : décalage à l'écran, en pixels. */
 const SPOT: [number, number][] = [[0, -94], [98, -47], [122, 0], [98, 47], [0, 94], [-98, 47], [-136, 0], [-98, -47]];
 const DEAD = 20; // en dessous, on n'a encore rien choisi
-const pick = (kind: WheelKind, i: number) => { act({ a: kind === 'emotes' ? 'emote' : 'phrase', i }); audio.play('click'); set({ wheel: null }); };
+const pick = (kind: WheelKind, i: number) => { act(kind === 'emotes' ? { a: 'emote', i: maRoulette()[i] } : { a: 'phrase', i }); audio.play('click'); set({ wheel: null }); };
 
 /** Bouton de la roulette : appuyer, glisser, relâcher. Un simple appui la laisse ouverte. */
 export function WheelButton({ kind, icon, label }: { kind: WheelKind; icon: string; label: string }) {
@@ -38,10 +44,10 @@ export function WheelButton({ kind, icon, label }: { kind: WheelKind; icon: stri
 
 /** La roulette, au centre. Pendant qu'on glisse, elle ne capte rien : le joystick et la caméra restent actifs. */
 export function Wheel() {
-  const w = useStore((s) => s.wheel), solo = useStore((s) => s.solo), open = !!w?.open;
+  const w = useStore((s) => s.wheel), solo = useStore((s) => s.solo), open = !!w?.open; useStore((s) => s.roue); useStore((s) => s.compte);
   useEffect(() => { if (!open) return; const k = setTimeout(() => set({ wheel: null }), 6000), out = (e: PointerEvent) => { if (!(e.target as HTMLElement).closest?.('.wheel,.mini,.zone.move')) set({ wheel: null }); }; addEventListener('pointerdown', out, true); return () => { clearTimeout(k); removeEventListener('pointerdown', out, true); }; }, [open, w?.kind]);
-  if (!w) return null; const L = w.kind === 'emotes' ? EMOTES.map((e) => e.label) : PHRASES;
+  if (!w) return null; const R = maRoulette(), L = w.kind === 'emotes' ? R.map((i) => EMOTES[i].label) : PHRASES;
   return <div className={`wheel ${open ? 'open' : ''}`} role="menu" aria-label={w.kind === 'emotes' ? 'Émotes' : 'Phrases'}>
-    {L.map((t, i) => <button type="button" role="menuitem" key={t} className={i === w.i ? 'on' : ''} style={{ left: `calc(50% + ${SPOT[i][0]}px)`, top: `calc(50% + ${SPOT[i][1]}px)` }} onClick={() => pick(w.kind, i)}>{w.kind === 'emotes' && <Icon i={EMOTES[i].anim} s={20} />}{t}</button>)}
+    {L.map((t, i) => <button type="button" role="menuitem" key={t} className={i === w.i ? 'on' : ''} style={{ left: `calc(50% + ${SPOT[i][0]}px)`, top: `calc(50% + ${SPOT[i][1]}px)` }} onClick={() => pick(w.kind, i)}>{w.kind === 'emotes' && <Geste i={R[i]} s={20} />}{t}</button>)}
     {open && w.kind === 'phrases' && !solo ? <button type="button" className="hub write" onClick={() => set({ wheel: null, typing: true })}>Écrire</button> : <button type="button" className="hub" aria-label="Fermer" onClick={() => set({ wheel: null })}><Icon i="close" s={18} /></button>}</div>;
 }

@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { CFG } from '../../shared/config';
 import { MAPS } from '../../shared/maps';
 import { EMOTES, PHRASES, type Me } from '../../shared/types';
+import { maRoulette } from '../krikas';
+import { Geste } from './Wheel';
 import { game, send } from '../actions';
 import { get, set, useStore, type State } from '../core/store';
 import { local } from '../core/view';
@@ -65,8 +67,8 @@ function Feed({ text, clue, place }: { text: string; clue?: string; place: strin
 function Quiz({ m }: { m: Me }) { const q = m.q!; return <div className="quiz" role="dialog" aria-label="Question piège"><b>{q.text}</b><i><u style={{ width: `${(q.left / CFG.answerTime) * 100}%` }} /></i><div>{q.opts.map((o, i) => <button type="button" key={o} onClick={() => act({ a: 'answer', i })}><Key k={String(i + 1)} />{o}</button>)}</div></div>; }
 
 export function Panel() {
-  const p = useStore((s) => s.panel), solo = useStore((s) => s.solo), touch = useStore((s) => s.touch), E = p === 'emotes', L = E ? EMOTES.map((e) => e.label) : PHRASES;
-  return <div className="panel"><nav><button type="button" className={E ? 'on' : ''} onClick={() => set({ panel: 'emotes' })}>Émotes{!touch && ' (T)'}</button><button type="button" className={E ? '' : 'on'} onClick={() => set({ panel: 'phrases' })}>Phrases{!touch && ' (V)'}</button>{touch && !solo && <button type="button" onClick={() => set({ panel: null, typing: true })}>Écrire</button>}<Btn kind="quiet" icon="close" label="Fermer" onClick={() => set({ panel: null })} /></nav><div>{L.map((t, i) => <button type="button" key={t} onClick={() => { act({ a: E ? 'emote' : 'phrase', i }); set({ panel: null }); }}>{!touch && <Key k={String(i + 1)} />}{E && <Icon i={EMOTES[i].anim} s={22} />}{t}</button>)}</div></div>;
+  const p = useStore((s) => s.panel), solo = useStore((s) => s.solo), touch = useStore((s) => s.touch), E = p === 'emotes', R = maRoulette(), L = E ? R.map((i) => EMOTES[i].label) : PHRASES;
+  return <div className="panel"><nav><button type="button" className={E ? 'on' : ''} onClick={() => set({ panel: 'emotes' })}>Émotes{!touch && ' (T)'}</button><button type="button" className={E ? '' : 'on'} onClick={() => set({ panel: 'phrases' })}>Phrases{!touch && ' (V)'}</button>{touch && !solo && <button type="button" onClick={() => set({ panel: null, typing: true })}>Écrire</button>}<Btn kind="quiet" icon="close" label="Fermer" onClick={() => set({ panel: null })} /></nav><div>{L.map((t, i) => <button type="button" key={t} onClick={() => { act(E ? { a: 'emote', i: R[i] } : { a: 'phrase', i }); set({ panel: null }); }}>{!touch && <Key k={String(i + 1)} />}{E && <Geste i={R[i]} s={22} />}{t}</button>)}</div></div>;
 }
 
 /** Chat d'équipe : les derniers messages s'effacent seuls, le champ n'apparaît que pour écrire. */

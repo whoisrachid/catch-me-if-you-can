@@ -13,9 +13,10 @@ import { listRooms } from '../net/session';
 import { face, panelArt, softArt, type GameId } from './art';
 import { BORO_RULES } from './BoroHud';
 import { Keys, VoiceBox } from './Hud';
+import { vestiaire } from '../krikas';
 import { Btn, Icon } from './kit';
 import { ouvreAide } from './Aide';
-import { Coin, Missions, Purse, nb } from './Shop';
+import { Coin, MesEmotes, Missions, Onglets, Purse, nb } from './Shop';
 import { THUMBS } from './thumbs';
 import { SKINS, skinLook, skinOf } from '../../shared/krikas';
 
@@ -51,7 +52,7 @@ export function MapPick({ value, onPick, locked }: { value: string; onPick: (id:
 /** L'accueil : une seule grande action, deux petites, et les réglages rangés dans un coin. */
 export function Menu() {
   const err = useStore((s) => s.error), busy = useStore((s) => s.busy), name = useStore((s) => s.name), look = useStore((s) => s.look), n = useStore((s) => s.enLigne);
-  return <main className="home"><Logo /><nav className="corner"><Purse open /><button type="button" className="me" onClick={tap(() => set({ screen: 'look' }))}><img src={face(look)} alt="" /><span>{name || 'Mon perso'}</span></button><Btn kind="quiet" icon="gear" label="Réglages" onClick={() => set({ settingsOpen: true })} /><Btn kind="quiet" icon="info" label="Crédits" onClick={() => set({ credits: true })} /></nav>
+  return <main className="home"><Logo /><nav className="corner"><Purse open /><button type="button" className="me" onClick={tap(() => vestiaire())}><img src={face(look)} alt="" /><span>{name || 'Mon perso'}</span></button><Btn kind="quiet" icon="gear" label="Réglages" onClick={() => set({ settingsOpen: true })} /><Btn kind="quiet" icon="info" label="Crédits" onClick={() => set({ credits: true })} /></nav>
     <nav className="go">{(busy || err) && <p className={`note ${err ? 'bad' : ''}`} role={err ? 'alert' : undefined}>{err ?? busy}</p>}{n !== null && <p className="enligne" role="status">{n} joueur{n > 1 ? 's' : ''} en ligne</p>}
       {__SOLO__ ? <Btn kind="main" icon="play" className="play" onClick={() => set({ screen: 'solo', error: null })}>Jouer</Btn> : <><Btn kind="main" icon="play" className="play" disabled={!!busy} onClick={() => goOnline('quick')}>Jouer en ligne</Btn><div className="two"><Btn icon="users" disabled={!!busy} onClick={() => set({ screen: 'join', error: null })}>Entre amis</Btn><Btn icon="bot" onClick={() => set({ screen: 'solo', error: null })}>S’entraîner</Btn></div></>}
       <footer className="sign">Jeu fait par <b>@supranegus</b></footer></nav></main>;
@@ -78,9 +79,11 @@ export function Join() {
 /** Mon perso : les personnages du jeu d'un côté, les skins achetés ou gagnés de l'autre. */
 export function Look() {
   const look = useStore((s) => s.look), lobby = useStore((s) => s.lobby), name = useStore((s) => s.name), krikas = useStore((s) => s.krikas), own = useStore((s) => s.compte?.own), sk = skinOf(look), a = sk ? -1 : look >> 2, v = sk ? -1 : look & 3, pick = (l: number) => { set({ look: l }); send('look', l); audio.play('click'); }, done = () => set({ screen: lobby ? 'lobby' : 'menu' });
-  const miens = krikas ? SKINS.filter((s) => own?.includes(s.id)) : [], [tab, setTab] = useState(!!sk), T = (on: boolean, t: string) => <button type="button" role="tab" aria-selected={tab === on} className={tab === on ? 'on' : ''} onClick={tap(() => setTab(on))}>{t}</button>;
-  return <main className="scr looker"><Bar t={sk?.name ?? ARCHETYPES[a]?.name ?? ''} back={done}><Purse open /></Bar><div className="in">{krikas && <div className="tabs" role="tablist">{T(false, 'Personnages')}{T(true, miens.length ? `Mes skins (${miens.length})` : 'Mes skins')}</div>}
-    {krikas && tab ? <>{miens.length ? <div className="faces">{miens.map((s) => { const l = skinLook(s.id), on = l === look; return <button type="button" key={s.id} aria-label={s.name} aria-pressed={on} className={`q${s.tier} ${on ? 'on' : ''}`} onClick={() => pick(l)}><img src={face(l)} alt="" draggable={false} /></button>; })}</div> : <div className="vide"><p>Tu n’as pas encore de skin.</p><Btn icon="ticket" onClick={() => set({ screen: 'shop' })}>Voir la boutique</Btn></div>}</> : <><div className="faces">{ARCHETYPES.slice(0, PLAYABLE).map((x, i) => <button type="button" key={x.key} aria-label={x.name} aria-pressed={i === a} className={`f${i % 5} ${i === a ? 'on' : ''}`} onClick={() => pick(i * VARIANTS + Math.max(0, v))}><img src={face(i * VARIANTS)} alt="" draggable={false} /></button>)}</div>
+  const miens = krikas ? SKINS.filter((s) => own?.includes(s.id)) : [], tiroir = useStore((s) => s.tiroir), tab = krikas ? tiroir : 'perso';
+  const tete = <><Bar t={tab === 'emotes' ? 'Mes emotes' : sk?.name ?? ARCHETYPES[a]?.name ?? ''} back={done}><Purse open /></Bar></>, onglets = krikas && <Onglets L={[['perso', 'Personnages'], ['skins', 'Mes skins'], ['emotes', 'Mes emotes']]} on={tab} go={(tiroir) => set({ tiroir })} />;
+  if (tab === 'emotes') return <main className="scr emos">{tete}{onglets}<div className="in"><MesEmotes /></div></main>;
+  return <main className="scr looker">{tete}<div className="in">{onglets}
+    {tab === 'skins' ? <>{miens.length ? <div className="faces">{miens.map((s) => { const l = skinLook(s.id), on = l === look; return <button type="button" key={s.id} aria-label={s.name} aria-pressed={on} className={`q${s.tier} ${on ? 'on' : ''}`} onClick={() => pick(l)}><img src={face(l)} alt="" draggable={false} /></button>; })}</div> : <div className="vide"><p>Tu n’as pas encore de skin.</p><Btn icon="ticket" onClick={() => set({ screen: 'shop', rayon: 'skins' })}>Voir la boutique</Btn></div>}</> : <><div className="faces">{ARCHETYPES.slice(0, PLAYABLE).map((x, i) => <button type="button" key={x.key} aria-label={x.name} aria-pressed={i === a} className={`f${i % 5} ${i === a ? 'on' : ''}`} onClick={() => pick(i * VARIANTS + Math.max(0, v))}><img src={face(i * VARIANTS)} alt="" draggable={false} /></button>)}</div>
     <div className="wear"><h2>Tenue</h2>{Array.from({ length: VARIANTS }, (_, i) => <button type="button" key={i} aria-label={`Tenue ${i + 1}`} aria-pressed={i === v} className={i === v ? 'on' : ''} onClick={() => pick((sk ? sk.base >> 2 : a) * VARIANTS + i)}>{i + 1}</button>)}</div></>}</div>
     <footer className="foot">{!lobby && <input id="pseudo" aria-label="Pseudo" value={name} maxLength={16} placeholder="Ton pseudo" autoComplete="off" onChange={(e) => set({ name: (e.target as HTMLInputElement).value })} />}<Btn kind="main" onClick={done}>C’est bon</Btn></footer></main>;
 }

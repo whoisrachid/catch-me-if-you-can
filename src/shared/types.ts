@@ -6,13 +6,14 @@ export const ANIMS = [
   'idle', 'walk', 'run', 'jump', 'look', 'read', 'sit', 'sitread', 'eat', 'talk', 'dance', 'wave', 'laugh',
   'phone', 'panic', 'angry', 'point', 'surprise', 'sleep', 'arrest', 'arrested', 'control', 'cheer', 'photo', 'shop',
   'sad', 'pick', 'listen', 'carry', 'carryrun', 'gobble',
+  'e_chaise', 'e_logobi', 'e_grippe', 'e_zaouli', 'e_travail', 'e_mots', 'e_levite', 'e_trone',
 ] as const;
 export type Anim = (typeof ANIMS)[number];
 export const animId = (a: Anim) => ANIMS.indexOf(a);
 
 export const FLAG = { prisoner: 1, cop: 2, alert: 4, stunned: 8, out: 16, hang: 32, cornet: 64 };
 
-/** Émotes accessibles aux touches 1 à 8. */
+/** Les huit premières sont à tout le monde ; les suivantes s'achètent (voir EMOS dans krikas.ts, même ordre). On ajoute toujours à la fin. */
 export const EMOTES: { anim: Anim; label: string; dur: number }[] = [
   { anim: 'dance', label: 'Danser', dur: 9 },
   { anim: 'talk', label: 'Discuter', dur: 9 },
@@ -22,7 +23,19 @@ export const EMOTES: { anim: Anim; label: string; dur: number }[] = [
   { anim: 'panic', label: 'Paniquer', dur: 3 },
   { anim: 'point', label: 'Pointer du doigt', dur: 2.4 },
   { anim: 'angry', label: 'Rouspéter', dur: 2.6 },
+  { anim: 'e_chaise', label: 'Chaise du maquis', dur: 60 },
+  { anim: 'e_logobi', label: 'Logobi', dur: 12 },
+  { anim: 'e_grippe', label: 'Grippe aviaire', dur: 12 },
+  { anim: 'e_zaouli', label: 'Pas du Zaouli', dur: 12 },
+  { anim: 'e_travail', label: 'Travaillement', dur: 9 },
+  { anim: 'e_mots', label: 'C’est doux\u00a0!', dur: 9 },
+  { anim: 'e_levite', label: 'Lévitation', dur: 60 },
+  { anim: 'e_trone', label: 'Trône du chef', dur: 60 },
 ];
+/** Nombre d'émotes gratuites. */
+export const LIBRES = 8;
+/** Une emote achetée s'arrête net dès qu'on bouge ou qu'on est bousculé : on ne glisse pas assis sur un trône. */
+export const posee = (a: Anim) => a.startsWith('e_');
 
 export const PHRASES = [
   'Y a drap !', 'On est ensemble.', "C'est pas moi !", 'Vieux père, pardon !', 'Tu es suspect hein !',

@@ -9,6 +9,7 @@ import { voice } from '../core/voice';
 import { face } from './art';
 import { ChatBox, Panel, Speakers, Stick } from './Hud';
 import { RoundPad, Signal } from './hudkit';
+import { vestiaire } from '../krikas';
 import { Btn, Icon, act } from './kit';
 import { Pop, tap } from './Menus';
 import { Wheel } from './Wheel';
@@ -25,7 +26,7 @@ export function GareView() {
   const l = useStore((s) => s.lobby), g = useStore((s) => s.hud?.gare), m = useStore((s) => s.hud?.me?.gare), me = useStore((s) => s.myId), touch = useStore((s) => s.touch), panel = useStore((s) => s.panel), typing = useStore((s) => s.typing), toasts = useStore((s) => s.toasts), [ok, setOk] = useState(false), [liste, setListe] = useState(false); if (!l) return null;
   const c = consigne(l, g?.votes, g?.quais ?? [], m?.quai ?? -1, !!m?.etal), last = toasts[toasts.length - 1], host = l.host === me, copie = () => { navigator.clipboard?.writeText(l.code).then(() => { setOk(true); setTimeout(() => setOk(false), 1500); }).catch(() => {}); };
   return <><div className="hud cam gare">{touch && <Wheel />}
-    <div className="top"><div className="tl"><Btn kind="quiet" icon="back" label="Quitter le salon" onClick={home} /><Btn kind="quiet" icon="user" label="Mon perso" onClick={() => set({ screen: 'look' })} /><Btn kind="quiet" icon="users" label="Joueurs et réglages du salon" onClick={() => setListe(true)} /><Btn kind="quiet" icon="gear" label="Réglages du jeu" onClick={() => set({ settingsOpen: true, panel: null, wheel: null })} /></div>
+    <div className="top"><div className="tl"><Btn kind="quiet" icon="back" label="Quitter le salon" onClick={home} /><Btn kind="quiet" icon="user" label="Mon perso" onClick={() => vestiaire()} /><Btn kind="quiet" icon="users" label="Joueurs et réglages du salon" onClick={() => setListe(true)} /><Btn kind="quiet" icon="gear" label="Réglages du jeu" onClick={() => set({ settingsOpen: true, panel: null, wheel: null })} /></div>
       <div className="mid">{last ? <div key={last.id} className={`msg ${last.tone}`} role="status">{last.text}</div> : <div className={`msg ${c.hot ? 'order' : 'goal'}`} role="status">{c.t}</div>}</div>
       <div className="qui"><div className={`etat ${l.isPrivate ? 'prive' : ''}`}><Icon i={l.isPrivate ? 'lock' : 'globe'} s={22} /><span>{l.isPrivate ? 'Privé' : 'Public'}</span><i>{`${l.players.length}/${CFG.maxPlayers}`}</i></div>
         {l.isPrivate ? <button type="button" className="codeg" aria-label={`Copier le code ${l.code}`} onClick={tap(copie)}><b>{ok ? 'Copié !' : l.code}</b><Icon i={ok ? 'check' : 'copy'} s={18} /></button> : <button type="button" className="inv" aria-label="Inviter un ami dans ce salon" onClick={tap(() => void inviter().then((c) => { if (c) { setOk(true); setTimeout(() => setOk(false), 1800); } }))}><Icon i={ok ? 'check' : 'invite'} s={20} /><span>{ok ? 'Copié !' : 'Inviter'}</span></button>}</div></div>{!typing && <Signal toujours />}

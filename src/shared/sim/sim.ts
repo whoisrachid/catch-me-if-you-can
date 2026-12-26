@@ -5,7 +5,7 @@ import { plain } from '../krikas';
 import type { GameMap, Spot } from '../maps/types';
 import { Nav } from '../nav';
 import { Rng } from '../rng';
-import { EMOTES, FLAG, PHRASES, animId, type Action, type GameEvent, type Input, type Me, type Phase, type Result, type Role, type Snap } from '../types';
+import { EMOTES, FLAG, LIBRES, PHRASES, animId, type Action, type GameEvent, type Input, type Me, type Phase, type Result, type Role, type Snap } from '../types';
 import { newBrain, type Char, type Check, type Player } from './char';
 import { thinkBotCop, thinkBotFaux, thinkNpc } from './ai';
 import { Events } from './events';
@@ -113,7 +113,7 @@ export class Sim {
     if (a.a === 'answer') { const k = this.checks.find((k) => k.target === c.id); if (k && k.answer < 0 && Number.isInteger(a.i) && a.i >= 0 && a.i < k.opts.length) { k.answer = a.i; k.revealAt = this.now + 0.4; } return; }
     if (a.a === 'phrase') { if (PHRASES[a.i] && this.now - c.p.lastChat > 1.5) { c.p.lastChat = this.now; this.say(c, PHRASES[a.i]); } return; }
     if (this.frozen(c)) return;
-    if (a.a === 'emote') { const e = EMOTES[a.i]; if (!e) return; this.leave(c); c.p.job = null; c.emote = e.anim; c.emoteUntil = this.now + e.dur; if (e.anim === 'laugh' || e.anim === 'panic') this.sfx(e.anim, c.b.x, c.b.z); return; }
+    if (a.a === 'emote') { const e = EMOTES[a.i]; if (!e || a.i >= LIBRES) return; /* une emote achetée trahirait le joueur au milieu des visiteurs */ this.leave(c); c.p.job = null; c.emote = e.anim; c.emoteUntil = this.now + e.dur; if (e.anim === 'laugh' || e.anim === 'panic') this.sfx(e.anim, c.b.x, c.b.z); return; }
     if (a.a === 'use') this.use(c); else if (a.a === 'alt') this.alt(c);
   }
 

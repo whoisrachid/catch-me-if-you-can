@@ -1,5 +1,6 @@
 import { get, set } from './store';
 import { audio } from './audio';
+import { maRoulette } from '../krikas';
 import { voice } from './voice';
 import type { Action } from '../../shared/types';
 
@@ -23,7 +24,7 @@ export class Controls {
     if (['Tab', 'Space', 'ArrowUp', 'ArrowDown'].includes(e.code)) e.preventDefault(); if (e.repeat) return;
     if (gare && (s.settingsOpen || s.board || s.codeOpen)) return; if (gare && e.code === 'Escape') { set({ panel: null }); return; }
     if (e.code === 'Escape') { if (performance.now() - this.pausedAt < 300) return; this.pausedAt = performance.now(); this.release(); set({ paused: !s.paused, panel: null, settingsOpen: false }); return; } if (s.paused || s.result) return; this.keys.add(e.code); const n = /^(Digit|Numpad)([1-8])$/.exec(e.code);
-    if (n) { const i = +n[2] - 1; if (s.hud?.me?.q) { if (i < 3) this.act({ a: 'answer', i }); } else if (s.panel === 'phrases') { this.act({ a: 'phrase', i }); set({ panel: null }); } else { this.act({ a: 'emote', i }); set({ panel: null }); } }
+    if (n) { const i = +n[2] - 1; if (s.hud?.me?.q) { if (i < 3) this.act({ a: 'answer', i }); } else if (s.panel === 'phrases') { this.act({ a: 'phrase', i }); set({ panel: null }); } else { this.act({ a: 'emote', i: maRoulette()[i] }); set({ panel: null }); } }
     else if (e.code === 'KeyE') this.act({ a: 'use' }); else if (e.code === 'KeyF') this.act({ a: 'alt' }); else if (e.code === 'Space') this.jumpAt = performance.now(); else if (e.code === 'Tab') { if (!gare) set({ board: true }); }
     else if (e.code === 'KeyH' && !gare) { const h = s.hud, j = !h?.me ? null : h.boro ? 'boro' : h.garba ? 'garba' : h.manawa ? 'manawa' : 'cache'; if (j) set({ aide: j, panel: null }); }
     else if (e.code === 'KeyC' && !s.solo) void voice.hold(true);

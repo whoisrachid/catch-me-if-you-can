@@ -1,5 +1,6 @@
 /** Les krikas : la monnaie du jeu. Elle se gagne en jouant en ligne, jamais avec de l'argent, et ne donne aucun avantage. */
 import type { MiniId } from './minis';
+import { LIBRES } from './types';
 
 /* ————— Skins ————— */
 export type Tier = 0 | 1 | 2;
@@ -22,6 +23,21 @@ export const skinOf = (look: number): Skin | undefined => SKINS[look - SKIN0];
 export const skinLook = (id: string) => SKIN0 + SKINS.findIndex((s) => s.id === id);
 /** Au cache-cache, un skin désignerait le joueur au milieu des visiteurs : il reprend un look ordinaire. */
 export const plain = (look: number) => skinOf(look)?.base ?? look;
+
+/* ————— Emotes : dans le même ordre que EMOTES, à partir de LIBRES ————— */
+export interface Emo { id: string; tier: Tier; price: number; say: string; what: string }
+export const EMOS: Emo[] = [
+  { id: 'chaise', tier: 0, price: 400, say: 'Je bouge plus d’ici.', what: 'La chaise blanche du maquis et un verre bien frais.' },
+  { id: 'logobi', tier: 0, price: 600, say: 'Regarde les gros bras\u00a0!', what: 'Le pas des costauds, une pose à chaque temps.' },
+  { id: 'grippe', tier: 1, price: 1500, say: 'Ça me prend partout\u00a0!', what: 'La danse qui secoue comme un poulet, plumes comprises.' },
+  { id: 'zaouli', tier: 1, price: 1800, say: 'Tu vois mes pieds\u00a0? Moi non plus.', what: 'Les pas les plus rapides du pays, en hommage aux danseurs gouro.' },
+  { id: 'travail', tier: 1, price: 2000, say: 'C’est moi qui régale\u00a0!', what: 'Une pluie de billets. C’est pour le style, tes krikas ne bougent pas.' },
+  { id: 'mots', tier: 2, price: 3000, say: 'Quand c’est doux, faut le dire.', what: '«\u00a0C’est doux\u00a0!\u00a0» s’écrit en grand au-dessus de toi.' },
+  { id: 'levite', tier: 2, price: 3500, say: 'Le sol, c’est pour les autres.', what: 'Assis en tailleur, dans les airs.' },
+  { id: 'trone', tier: 2, price: 5000, say: 'Approchez, mais pas trop.', what: 'Un trône en or apparaît sous toi.' },
+];
+export const emoOf = (i: number): Emo | undefined => EMOS[i - LIBRES];
+export const emoIndex = (id: string) => LIBRES + EMOS.findIndex((e) => e.id === id);
 
 /* ————— Une manche terminée, vue par un joueur ————— */
 export interface Manche { jeu: MiniId | 'cache'; rank: number; /** participants, bots compris */ n: number; win: boolean; /** secondes sur le toit, bouchées, ou % d'attiéké (-1 : pas servi) ; au cache-cache, 1 si l'exploit est fait */ val: number; /** vrais joueurs dans la manche */ humans: number; prive: boolean }
@@ -69,12 +85,12 @@ export function tire(c: Compte, r: (n: number) => number): Lot | null {
 }
 
 /* ————— Compte ————— */
-export interface Compte { k: number; own: string[]; wins: number; games: number; day: string; prog: number[]; vus: string[]; /** tickets de tombola ; tirages d'affilée sans rare ; ticket de bienvenue déjà donné (absents des premiers comptes) */ tickets?: number; sec?: number; bon?: boolean }
+export interface Compte { k: number; own: string[]; /** emotes achetées (absentes des premiers comptes) */ emos?: string[]; wins: number; games: number; day: string; prog: number[]; vus: string[]; /** tickets de tombola ; tirages d'affilée sans rare ; ticket de bienvenue déjà donné (absents des premiers comptes) */ tickets?: number; sec?: number; bon?: boolean }
 export const nouveau = (): Compte => ({ k: 0, own: [], wins: 0, games: 0, day: '', prog: [0, 0, 0], vus: [] });
 export interface MissionVue { t: string; icon: string; n: number; goal: number; pay: number }
 /** Ce que voit le joueur. */
-export interface CompteVu { k: number; own: string[]; wins: number; missions: MissionVue[]; tickets: number; /** tirages restants avant le rare garanti, celui-ci compris */ avant: number }
-export const vue = (c: Compte | null, day = today()): CompteVu => ({ k: c?.k ?? 0, own: c?.own ?? [], wins: c?.wins ?? 0, tickets: c?.tickets ?? 0, avant: GARANTI - (c?.sec ?? 0), missions: missionsOf(day).map((m, i) => ({ t: m.t, icon: m.icon, goal: m.goal, pay: m.pay, n: Math.min(m.goal, c?.day === day ? c.prog[i] : 0) })) });
+export interface CompteVu { k: number; own: string[]; emos: string[]; wins: number; missions: MissionVue[]; tickets: number; /** tirages restants avant le rare garanti, celui-ci compris */ avant: number }
+export const vue = (c: Compte | null, day = today()): CompteVu => ({ k: c?.k ?? 0, own: c?.own ?? [], emos: c?.emos ?? [], wins: c?.wins ?? 0, tickets: c?.tickets ?? 0, avant: GARANTI - (c?.sec ?? 0), missions: missionsOf(day).map((m, i) => ({ t: m.t, icon: m.icon, goal: m.goal, pay: m.pay, n: Math.min(m.goal, c?.day === day ? c.prog[i] : 0) })) });
 export interface Gain { items: [string, number][]; total: number; compte: CompteVu; /** skins débloqués par cette manche */ won: string[]; tickets: number }
 
 /** Applique une manche au compte. Le compte reçu est modifié. */
@@ -86,8 +102,10 @@ export function encaisse(c: Compte, m: Manche, day = today()): Gain {
   for (const s of SKINS) if (s.wins && c.wins >= s.wins && !c.own.includes(s.id)) { c.own.push(s.id); won.push(s.name); }
   const total = items.reduce((a, x) => a + x[1], 0); c.k += total; return { items, total, compte: vue(c, day), won, tickets };
 }
-/** Achète un skin. Rend la raison du refus, ou null. */
-export function achete(c: Compte, id: unknown): string | null { const s = SKINS.find((x) => x.id === id); if (!s) return 'Ce skin n’existe pas.'; if (c.own.includes(s.id)) return 'Tu l’as déjà.'; if (!s.price) return 'Ce skin ne s’achète pas, il se gagne.'; if (c.k < s.price) return 'Tu n’as pas assez de krikas.'; c.k -= s.price; c.own.push(s.id); return null; }
+/** Achète un skin ou une emote. Rend la raison du refus, ou null. */
+export function achete(c: Compte, id: unknown): string | null {
+  const e = EMOS.find((x) => x.id === id); if (e) { if (c.emos?.includes(e.id)) return 'Tu l’as déjà.'; if (c.k < e.price) return 'Tu n’as pas assez de krikas.'; c.k -= e.price; c.emos = [...(c.emos ?? []), e.id]; return null; }
+  const s = SKINS.find((x) => x.id === id); if (!s) return 'Ce skin n’existe pas.'; if (c.own.includes(s.id)) return 'Tu l’as déjà.'; if (!s.price) return 'Ce skin ne s’achète pas, il se gagne.'; if (c.k < s.price) return 'Tu n’as pas assez de krikas.'; c.k -= s.price; c.own.push(s.id); return null; }
 
 /* ————— Code secret : douze signes sans confusion possible (ni O ni 0, ni I ni 1) ————— */
 export const SIGNES = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';

@@ -9,16 +9,16 @@ import { MAPS } from '../shared/maps';
 import { BOT_NAMES, cleanName, cleanText, type JoinOpts, type Lobby, type LobbyPlayer } from '../shared/protocol';
 import { VOICE_BYTES, VOICE_SALON, VOICE_SPEAKERS } from '../shared/voice';
 import { isMini, newMini, type MiniSim } from '../shared/minis';
-import { SKINS, encaisse, isSkin, plain, skinOf, type Manche } from '../shared/krikas';
+import { SKINS, emoOf, encaisse, isSkin, plain, skinOf, type Manche } from '../shared/krikas';
 import { idDe, lireCompte, lisCode, modifier, ouvert } from './comptes';
-import type { Me, Snap } from '../shared/types';
+import { LIBRES, type Action, type Me, type Snap } from '../shared/types';
 import { Sim, type Seat } from '../shared/sim/sim';
 
 const LETTERS = 'ABCDEFGHJKLMNPRSTUVWXYZ';
 const code = () => Array.from({ length: 5 }, () => LETTERS[randomInt(LETTERS.length)]).join('');
 const okLook = (n: unknown) => (Number.isInteger(n) && (n as number) >= 0 && (n as number) < GUIDE_LOOK ? (n as number) : 0);
 /** `own` : skins possédés. `moves` : gestes pendant la manche, pour ne pas payer quelqu'un d'absent. */
-type Joueur = LobbyPlayer & { chatAt: number; compte: string; own: string[]; moves: number };
+type Joueur = LobbyPlayer & { chatAt: number; compte: string; own: string[]; /** emotes possédées, et dernière relecture du compte */ emos: string[]; luAt: number; moves: number };
 const bouge = (l: { mx: number; mz: number; jump: boolean }[]) => l.some((i) => i.mx || i.mz || i.jump);
 
 /** Un salon : lobby, puis parties successives. Le serveur est le seul à décider de tout. */
@@ -43,7 +43,7 @@ export class WoyoRoom extends Room {
     on('opts', (c, _, m) => { if (c.sessionId !== this.host || this.phase !== 'lobby') return; if (m?.lieu === 'hasard' || (typeof m?.lieu === 'string' && Object.hasOwn(MAPS, m.lieu))) this.lieu = m.lieu; if (Number.isInteger(m?.fill)) this.fill = Math.max(0, Math.min(CFG.maxPlayers, m.fill)); this.sync(); });
     on('start', (c) => { if (c.sessionId === this.host) this.tryStart(c); });
     on('in', (c, p, m) => { const l = unpackInputs(m); if (bouge(l)) p.moves++; (this.sim ?? this.gare)?.input(c.sessionId, l); });
-    on('act', (c, p, m) => { if (m && typeof m === 'object') { p.moves++; (this.sim ?? this.gare)?.act(c.sessionId, m); } });
+    on('act', (c, p, m) => { if (m && typeof m === 'object') { if (m.a === 'emote' && m.i >= LIBRES) return void this.emote(p, m); p.moves++; (this.sim ?? this.gare)?.act(c.sessionId, m); } });
     on('chat', (c, p, m) => {
       const text = cleanText(m), now = Date.now(); if (!text || now - p.chatAt < 700) return; p.chatAt = now;
       const role = this.sim && !this.sim.result ? this.sim.byKey.get(c.sessionId)?.p?.role : undefined;
@@ -60,7 +60,7 @@ export class WoyoRoom extends Room {
   async onJoin(c: Client, o: Partial<JoinOpts>) {
     // un compte n'est assis qu'une fois par salon ; base muette ou code inconnu : on joue quand même, sans krikas
     const code = lisCode(o?.code), id = code && ouvert() ? idDe(code) : '', k = id ? await Promise.race([lireCompte(id).catch(() => null), new Promise<null>((r) => setTimeout(() => r(null), 3000))]) : null, mine = k && ![...this.players.values()].some((p) => p.compte === id);
-    const p: Joueur = { id: c.sessionId, name: cleanName(o?.name), look: 0, la: false, online: true, v: this.voix++, chatAt: 0, compte: mine ? id : '', own: mine ? k.own : [], moves: 0 }; p.look = this.allowed(p, o?.look); this.players.set(c.sessionId, p);
+    const p: Joueur = { id: c.sessionId, name: cleanName(o?.name), look: 0, la: false, online: true, v: this.voix++, chatAt: 0, compte: mine ? id : '', own: mine ? k.own : [], emos: mine ? k.emos ?? [] : [], luAt: 0, moves: 0 }; p.look = this.allowed(p, o?.look); this.players.set(c.sessionId, p);
     this.turns.set(c.sessionId, Math.min(...this.turns.values(), 99) % 99); // un nouveau venu ne passe pas devant les autres
     if (!this.host) this.hote(c.sessionId); this.sync();
   }
@@ -68,6 +68,11 @@ export class WoyoRoom extends Room {
   private allowed(p: Joueur, n: unknown) { return Number.isInteger(n) && isSkin(n as number) ? (p.own.includes(skinOf(n as number)!.id) ? (n as number) : plain(n as number)) : okLook(n); }
   /** Un skin acheté pendant qu'on est dans le salon : on relit le compte avant de refuser. */
   private async look(p: Joueur, m: unknown) { if (p.compte && Number.isInteger(m) && isSkin(m as number) && !p.own.includes(SKINS[(m as number) - 64].id)) p.own = (await lireCompte(p.compte).catch(() => null))?.own ?? p.own; p.look = this.allowed(p, m); const g = this.gare?.byKey.get(p.id); if (g) g.look = p.look; this.sync(); }
+  /** Une emote achetée ne se joue que si on la possède. Achetée à l'instant : on relit le compte, au plus toutes les 3 s. */
+  private async emote(p: Joueur, m: Action & { a: 'emote' }) {
+    const e = emoOf(m.i); if (!e || !p.compte) return; if (!p.emos.includes(e.id)) { const now = Date.now(); if (now - p.luAt < 3000) return; p.luAt = now; p.emos = (await lireCompte(p.compte).catch(() => null))?.emos ?? p.emos; if (!p.emos.includes(e.id)) return; }
+    (this.sim ?? this.gare)?.act(p.id, { a: 'emote', i: m.i });
+  }
   /** Coupure réseau : un bot tient la place pendant 40 secondes. */
   async onDrop(c: Client) { const p = this.players.get(c.sessionId); if (p) { p.online = false; this.gare?.fige(p.id); } this.sim?.setBot(c.sessionId, true); this.sync(); try { await this.allowReconnection(c, 40); } catch { /* onLeave prend le relais */ } }
   onReconnect(c: Client) { this.enc.delete(c.sessionId); // il lui faut un état complet
@@ -121,7 +126,7 @@ export class WoyoRoom extends Room {
     for (const p of L) {
       if (!p.compte) continue; const c = s.byKey.get(p.id)!, client = this.clients.find((x) => x.sessionId === p.id), O = r.mini?.order ?? [], i = O.findIndex((o) => o.id === c.id), q = s instanceof Sim ? s.byKey.get(p.id)!.p! : null; if (r.mini && i < 0) continue;
       const m: Manche = { jeu, rank: i + 1, n: O.length, win: q ? q.role === r.winner : i === 0, val: q ? +(q.role === 'police' ? q.arrests >= 2 : !q.prisoner) : jeu === 'manawa' && !/^\d/.test(O[i].val) ? -1 : parseInt(O[i].val) || 0, humans: L.length, prive: this.isPrivate };
-      modifier(p.compte, (k) => encaisse(k, m)).then((x) => { if (!x) return; p.own = x.c.own; client?.send('gain', x.r); }).catch((e) => { console.error('Krikas :', e.message); client?.send('note', 'Tes krikas de cette manche n’ont pas pu être enregistrés.'); });
+      modifier(p.compte, (k) => encaisse(k, m)).then((x) => { if (!x) return; p.own = x.c.own; p.emos = x.c.emos ?? []; client?.send('gain', x.r); }).catch((e) => { console.error('Krikas :', e.message); client?.send('note', 'Tes krikas de cette manche n’ont pas pu être enregistrés.'); });
     }
   }
 

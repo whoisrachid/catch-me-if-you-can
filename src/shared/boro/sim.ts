@@ -1,6 +1,6 @@
 import { DT } from '../config';
 import { Rng } from '../rng';
-import { EMOTES, FLAG, PHRASES, animId, type Action, type Anim, type Body, type GameEvent, type Input, type Me, type Result, type Snap } from '../types';
+import { EMOTES, FLAG, PHRASES, animId, posee, type Action, type Anim, type Body, type GameEvent, type Input, type Me, type Result, type Snap } from '../types';
 import type { Seat } from '../sim/sim';
 import { B, BORO, ROOF, forceAt, makeRoad, obstacleZ, offRoof, stepRoof, type RoadEv } from './road';
 
@@ -61,7 +61,7 @@ export class BoroSim {
       c.cd = Math.max(0, c.cd - DT); c.animT = Math.max(0, c.animT - DT);
       const i = c.bot ? this.think(c, T) : c.queue.shift() ?? null; if (i && !c.bot) { c.seq = i.seq; c.last = i; } const m = i ?? (c.last ? { ...c.last, jump: false } : null), b = c.b;
       if (c.hang) { if (i?.jump) this.tap(c); if (c.hang && T >= c.hang) this.fall(c); continue; }
-      const go = !!m && Math.hypot(m.mx, m.mz) > 0.05; if (go || m?.jump || b.stun > T) { c.dance = false; if (go) c.animT = Math.min(c.animT, 0.4); }
+      const go = !!m && Math.hypot(m.mx, m.mz) > 0.05; if (go || m?.jump || b.stun > T) { c.dance = false; if (posee(c.anim)) c.animT = 0; else if (go) c.animT = Math.min(c.animT, 0.4); }
       const hit = stepRoof(b, m?.mx ?? 0, m?.mz ?? 0, !!m?.jump, c.dance, T, this.road); if (hit) { c.dance = false; this.emit({ t: 'sfx', s: hit === 'bosse' ? 'boum' : 'pousse', x: b.x, z: b.z }); }
       if (c.dance && T > B.wait) { const g = B.styleRate * (rough ? 2 : 1) * DT; c.style = Math.min(100, c.style + g); c.total += g; }
       if (offRoof(b) && b.y <= 0) this.edge(c, T);

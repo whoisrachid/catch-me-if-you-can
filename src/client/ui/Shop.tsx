@@ -1,9 +1,10 @@
 import { useState } from 'react';
-import { GAIN, SKINS, TIERS, beauCode, lisCode, plain, skinLook } from '../../shared/krikas';
+import { EMOTES, LIBRES } from '../../shared/types';
+import { EMOS, GAIN, SKINS, TIERS, emoIndex, emoOf, beauCode, lisCode, plain, skinLook } from '../../shared/krikas';
 import { get, set, useStore } from '../core/store';
 import { audio } from '../core/audio';
-import { acheteSkin, copieCode, porte, recupere } from '../krikas';
-import { face } from './art';
+import { aMoi, acheteEmote, acheteSkin, copieCode, porte, range, recupere, roulette } from '../krikas';
+import { face, geste } from './art';
 import { Bar, Pop, Soft, tap } from './Menus';
 import { Btn, Icon } from './kit';
 
@@ -14,10 +15,28 @@ export const Coin = ({ s = 26 }: { s?: number }) => <svg className="coin" width=
 export function Purse({ open }: { open?: boolean }) { const on = useStore((s) => s.krikas), k = useStore((s) => s.compte?.k ?? 0); if (!on) return null; const x = <><Coin /><b>{nb(k)}</b></>; return open ? <button type="button" className="purse" aria-label={`Boutique, tu as ${k} krikas`} onClick={tap(() => set({ screen: 'shop' }))}>{x}</button> : <div className="purse" aria-label={`${k} krikas`}>{x}</div>; }
 const out = () => set({ screen: get().lobby ? 'lobby' : 'menu', danse: false });
 
+/** Un rayon ou un tiroir à la fois : des onglets de même largeur. */
+export function Onglets<T extends string>({ L, on, go }: { L: [T, string][]; on: T; go: (t: T) => void }) { return <div className="tabs" role="tablist" style={{ gridTemplateColumns: `repeat(${L.length},1fr)` }}>{L.map(([k, t]) => <button type="button" role="tab" key={k} aria-selected={k === on} className={k === on ? 'on' : ''} onClick={tap(() => go(k))}>{t}</button>)}</div>; }
 export function Shop() {
-  const c = useStore((s) => s.compte), look = useStore((s) => s.look);
-  return <main className="scr shopper"><Soft g="garba" /><Bar t="Boutique" back={out}><Purse /></Bar><div className="in shop">{SKINS.map((s) => { const mine = c?.own.includes(s.id), on = look === skinLook(s.id); return <button type="button" key={s.id} className={`skin q${s.tier} ${on ? 'on' : ''}`} onClick={tap(() => set({ screen: 'skin', skin: s.id, danse: false }))}><img src={face(skinLook(s.id))} alt="" draggable={false} /><em>{TIERS[s.tier]}</em><b>{s.name}</b><span>{on ? 'Porté' : mine ? <><Icon i="check" s={15} />À toi</> : s.price ? <><Coin s={18} />{nb(s.price)}</> : `${s.wins} victoires`}</span></button>; })}</div>
+  const c = useStore((s) => s.compte), look = useStore((s) => s.look), rayon = useStore((s) => s.rayon);
+  return <main className="scr shopper"><Soft g="garba" /><Bar t="Boutique" back={out}><Purse /></Bar><Onglets L={[['skins', 'Skins'], ['emotes', 'Emotes']]} on={rayon} go={(rayon) => set({ rayon })} /><div className="in shop" key={rayon}>{rayon === 'skins' ? SKINS.map((s) => { const mine = c?.own.includes(s.id), on = look === skinLook(s.id); return <button type="button" key={s.id} className={`skin q${s.tier} ${on ? 'on' : ''}`} onClick={tap(() => set({ screen: 'skin', skin: s.id, emo: null, danse: false }))}><img src={face(skinLook(s.id))} alt="" draggable={false} /><em>{TIERS[s.tier]}</em><b>{s.name}</b><span>{on ? 'Porté' : mine ? <><Icon i="check" s={15} />À toi</> : s.price ? <><Coin s={18} />{nb(s.price)}</> : `${s.wins} victoires`}</span></button>; })
+    : EMOS.map((e) => { const i = emoIndex(e.id); return <button type="button" key={e.id} className={`skin emo q${e.tier}`} onClick={tap(() => set({ screen: 'skin', emo: i, danse: false }))}><img src={geste(i)} alt="" draggable={false} /><em>{TIERS[e.tier]}</em><b>{EMOTES[i].label}</b><span>{c?.emos?.includes(e.id) ? <><Icon i="check" s={15} />À toi</> : <><Coin s={18} />{nb(e.price)}</>}</span></button>; })}</div>
     <footer className="foot trois"><Btn icon="trophy" onClick={() => set({ screen: 'missions' })}>Missions</Btn><Btn kind="main" icon="ticket" onClick={() => set({ screen: 'tombola' })}>{c?.tickets ? `Tombola (${c.tickets})` : 'Tombola'}</Btn><Btn icon="key" onClick={() => set({ codeOpen: true })}>Mon code</Btn></footer></main>;
+}
+/** Une emote, jouée pour de vrai par le personnage du joueur. */
+export function EmoView({ i }: { i: number }) {
+  const e = emoOf(i)!, nom = EMOTES[i].label, k = useStore((s) => s.compte?.k ?? 0), mine = useStore((s) => !!s.compte?.emos?.includes(e.id)), [ask, setAsk] = useState(false), [busy, setBusy] = useState(false), [err, setErr] = useState<string | null>(null), miss = e.price - k;
+  const buy = async () => { setBusy(true); const r = await acheteEmote(i); setBusy(false); setErr(r); setAsk(false); };
+  return <main className="scr looker skinview"><Bar t={nom} back={() => set({ screen: 'shop', emo: null })}><Purse /></Bar><div className="in"><div className="box about"><em className={`tier q${e.tier}`}>{TIERS[e.tier]}</em><h2>{`«\u00a0${e.say}\u00a0»`}</h2><p>{e.what}</p><p className="lead">{mine ? 'Elle est à toi. Choisis sa place dans ta roulette.' : 'Elle marche au salon et dans les minijeux. Au cache-cache elle est coupée, sinon on te repère.'}</p>{err && <p className="note bad" role="alert">{err}</p>}</div></div>
+    <footer className="foot">{mine ? <Btn kind="main" onClick={() => set({ screen: 'look', emo: null, tiroir: 'emotes' })}>Ma roulette</Btn> : <Btn kind="main" disabled={miss > 0} onClick={() => setAsk(true)}>{miss > 0 ? `Encore ${nb(miss)} krikas` : `Acheter ${nb(e.price)}`}</Btn>}</footer>
+    {ask && <Pop t={nom} above><p className="lead ctr">{`Elle coûte ${nb(e.price)} krikas. Il t’en restera ${nb(k - e.price)}.`}</p><div className="two"><Btn disabled={busy} onClick={() => setAsk(false)}>Non</Btn><Btn kind="main" disabled={busy} onClick={() => void buy()}>{busy ? '…' : 'Acheter'}</Btn></div></Pop>}</main>;
+}
+/** La roulette à remplir : on touche une emote, puis une place (ou l'inverse). */
+export function MesEmotes() {
+  const emos = useStore((s) => s.compte?.emos), R = roulette(useStore((s) => s.roue), emos), [sel, setSel] = useState<number | null>(null), L = [...EMOS.map((e) => emoIndex(e.id)).filter((i) => aMoi(i, emos)), ...Array.from({ length: LIBRES }, (_, i) => i)];
+  const poser = (p: number) => { if (sel === null || sel === R[p]) return setSel(sel === null ? R[p] : null); range(sel, p); setSel(null); };
+  return <div className="roulo"><div className="rou" role="group" aria-label="Ma roulette">{R.map((i, p) => { const a = (p * Math.PI) / 4; return <button type="button" key={p} aria-label={`Place ${p + 1} : ${EMOTES[i].label}`} aria-pressed={sel === i} className={`${i < LIBRES ? '' : `q${emoOf(i)!.tier}`} ${sel === i ? 'on' : ''}`} style={{ left: `${50 + Math.sin(a) * 37}%`, top: `${50 - Math.cos(a) * 37}%` }} onClick={tap(() => poser(p))}>{i < LIBRES ? <Icon i={EMOTES[i].anim} s={28} /> : <img src={geste(i)} alt="" draggable={false} />}</button>; })}<b>Ma<br />roulette</b></div>
+    <div className="mes"><p>{sel === null ? 'Choisis une emote, puis sa place.' : `«\u00a0${EMOTES[sel].label}\u00a0» : touche une place.`}</p><div className="gestes">{L.map((i) => <button type="button" key={i} aria-pressed={sel === i} className={`${i < LIBRES ? '' : `q${emoOf(i)!.tier}`} ${sel === i ? 'on' : ''}`} onClick={tap(() => setSel(sel === i ? null : i))}><i>{i < LIBRES ? <Icon i={EMOTES[i].anim} s={30} /> : <img src={geste(i)} alt="" draggable={false} />}</i><span>{EMOTES[i].label}</span>{R.includes(i) && <u aria-label="Dans la roulette"><Icon i="check" s={14} /></u>}</button>)}</div></div></div>;
 }
 /** Un skin, porté pour de vrai par le personnage en 3D à gauche. */
 export function SkinView() {
@@ -36,6 +55,6 @@ export function Missions({ close }: { close?: () => void }) {
 /** Le code secret : il remplace l'inscription. */
 export function CodeBox() {
   const code = useStore((s) => s.code), [t, setT] = useState(''), [ok, setOk] = useState(false), [msg, setMsg] = useState<string | null>(null), [busy, setBusy] = useState(false), full = lisCode(t);
-  return <Pop t="Mon code" above className="codebox">{code ? <><p className="lead ctr">Il garde tes krikas et tes skins. Note-le et ne le donne à personne.</p><button type="button" className="secret" aria-label="Copier mon code" onClick={() => void copieCode().then((y) => { setOk(y); if (y) setTimeout(() => setOk(false), 1600); })}><b>{beauCode(code)}</b><span><Icon i={ok ? 'check' : 'copy'} s={18} />{ok ? 'Copié' : 'Copier'}</span></button></> : <p className="lead ctr">Joue une partie en ligne : ton code sera créé tout seul.</p>}
+  return <Pop t="Mon code" above className="codebox">{code ? <><p className="lead ctr">Il garde tes krikas, tes skins et tes emotes. Note-le et ne le donne à personne.</p><button type="button" className="secret" aria-label="Copier mon code" onClick={() => void copieCode().then((y) => { setOk(y); if (y) setTimeout(() => setOk(false), 1600); })}><b>{beauCode(code)}</b><span><Icon i={ok ? 'check' : 'copy'} s={18} />{ok ? 'Copié' : 'Copier'}</span></button></> : <p className="lead ctr">Joue une partie en ligne : ton code sera créé tout seul.</p>}
     <form className="join" onSubmit={(e) => { e.preventDefault(); if (!full || busy) return; setBusy(true); void recupere(full).then((m) => { setBusy(false); setMsg(m ?? 'C’est bon, tout est revenu !'); if (!m) setT(''); }); }}><input id="secret" aria-label="Code d’un autre téléphone" placeholder="J’ai déjà un code" value={t} maxLength={16} autoComplete="off" autoCapitalize="characters" onChange={(e) => { setMsg(null); setT((e.target as HTMLInputElement).value.toUpperCase()); }} /><button className="btn" disabled={!full || busy}><span>Entrer</span></button></form>{msg && <p className="lead ctr" role="status">{msg}</p>}<Btn kind="main" onClick={() => set({ codeOpen: false })}>Fermer</Btn></Pop>;
 }

@@ -57,6 +57,10 @@ On y attend en jouant : chaque cercle est un vote, la tantie donne un cornet d�
 - **HUD commun** : `src/client/ui/hudkit.tsx` (bandeau du haut et boutons ronds).
 - **Musique** : `python3 tools/musique.py` la régénère.
 
+## Emotes
+Huit gratuites, huit à acheter en krikas ; chacun remplit sa roulette dans Mon perso. Le serveur vérifie que le joueur la possède, et elles sont coupées au cache-cache.
+- Prix et textes : `EMOS` dans `src/shared/krikas.ts`, même ordre que `EMOTES` dans `src/shared/types.ts` (toujours ajouter à la fin). Animations et objets : `src/client/render/emotes.ts`.
+
 ## Krikas, boutique et missions
 
 La monnaie se gagne en ligne et s'enregistre dans une base Supabase. Sans base, le jeu tourne normalement et la boutique reste cachée.

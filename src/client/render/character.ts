@@ -5,6 +5,7 @@ import { isSkin, skinOf } from '../../shared/krikas';
 import type { Anim } from '../../shared/types';
 import { cheap } from './lod';
 import { FAB, fabricAtlas } from './textures';
+import { accessoires, pose, type Accessoires } from './emotes';
 
 /** Taille générale des personnages par rapport au décor. */
 export const SIZE = 0.88;
@@ -213,8 +214,8 @@ function prop(kind: string) {
 }
 
 /* ————— Poses et animations ————— */
-type E3 = [number, number, number];
-interface Pose { r: Record<string, E3>; y: number; mouth: number; brow: number; browTilt: number; lid: number; prop?: string }
+export type E3 = [number, number, number];
+export interface Pose { r: Record<string, E3>; y: number; mouth: number; brow: number; browTilt: number; lid: number; prop?: string; /** emotes : vivacité du geste, hauteur au-dessus du sol, pas en avant */ vif?: number; monte?: number; avance?: number }
 const P = (r: Record<string, E3> = {}, o: Partial<Pose> = {}): Pose => ({ r, y: 0, mouth: 0.25, brow: 0, browTilt: 0, lid: 0, ...o });
 const { sin, cos, abs } = Math;
 const sit = (y = -0.5): Record<string, E3> => ({ legL: [-1.5, 0.12, 0], legR: [-1.5, -0.12, 0], shinL: [1.45, 0, 0], shinR: [1.45, 0, 0], _y: [y, 0, 0] });
@@ -259,7 +260,7 @@ function poseFor(a: Anim, t: number, stride: number, slow: boolean): Pose {
 /** Un personnage affiché : un seul maillage animé, donc un seul appel de dessin. */
 export class CharacterView {
   group = new THREE.Group(); private bones: THREE.Bone[] = []; private mesh!: THREE.SkinnedMesh; look = -1; anim: Anim = 'idle';
-  private t = Math.random() * 50; private stride = Math.random() * 6; private y = 0; private face = { mouth: 0.25, brow: 0, browTilt: 0, lid: 0 }; private blink = 2; private held: THREE.Mesh | null = null; private heldKind = ''; private far = false;
+  private t = Math.random() * 50; private stride = Math.random() * 6; private y = 0; private face = { mouth: 0.25, brow: 0, browTilt: 0, lid: 0 }; private blink = 2; private held: THREE.Mesh | null = null; private heldKind = ''; private far = false; private acc: Accessoires | null = null; private depuis = 0;
   constructor(look: number, near = false) { this.far = !near; BONES.forEach(([, p, x, y, z]) => { const b = new THREE.Bone(); b.position.set(x, y, z); this.bones.push(b); if (p) this.bones[B[p]].add(b); }); this.group.add(this.bones[0]); this.setLook(look); }
   /** L'os de la tête : c'est là que se pose une bassine ou un casque. */
   get head(): THREE.Object3D { return this.bones[B.head]; }
@@ -275,13 +276,13 @@ export class CharacterView {
   }
   /** `speed` en m/s sert à caler le pas sur la distance parcourue : les pieds ne glissent pas. */
   update(dt: number, anim: Anim, speed: number) {
-    this.t += dt; this.anim = anim; const D = lookData(this.look), slow = this.look >> 2 === 2;
+    this.t += dt; if (anim !== this.anim) { this.acc?.fin(); this.acc = null; this.depuis = 0; } this.anim = anim; const E = pose(anim, (this.depuis += dt)); if (E) (this.acc ??= accessoires(anim, { group: this.group, os: (n) => this.bones[B[n]] }, SIZE, topOf(this.look)))?.tick(this.depuis); const D = lookData(this.look), slow = this.look >> 2 === 2;
     if (anim === 'walk') this.stride += dt * Math.max(1, speed) * (4.4 / SIZE); else if (anim === 'run' || anim === 'carryrun') this.stride += dt * Math.max(2, speed) * (2.9 / SIZE);
-    const p = poseFor(anim, this.t, this.stride, slow), k = 1 - Math.exp(-dt * (anim === 'run' || anim === 'carryrun' || anim === 'gobble' || anim === 'dance' ? 26 : 14)); const seat = p.r._y?.[0] ?? 0;
+    const p = E ?? poseFor(anim, this.t, this.stride, slow), k = 1 - Math.exp(-dt * (p.vif ?? 0 ? p.vif! : anim === 'run' || anim === 'carryrun' || anim === 'gobble' || anim === 'dance' ? 26 : 14)); const seat = p.r._y?.[0] ?? 0;
     for (let i = 1; i < 17; i++) { const r = p.r[BONES[i][0]], b = this.bones[i].rotation; b.x += ((r?.[0] ?? 0) - b.x) * k; b.y += ((r?.[1] ?? 0) - b.y) * k; b.z += ((r?.[2] ?? 0) - b.z) * k; }
     this.y += (p.y + seat - this.y) * k; this.bones[1].position.y = 0.62 + this.y;
     { // danse des légendaires : tour complet sur soi-même, et un saut pour le roi
-      const s = skinOf(this.look), go = s?.tier === 2 && anim === 'dance', c = this.t % 1.9, u = Math.min(1, c / 0.95), e = u * u * (3 - 2 * u), root = this.bones[0]; if (go) { root.rotation.y = e * Math.PI * 2; root.position.y = s!.id === 'roi' ? Math.sin(u * Math.PI) * 0.34 : 0; } else { root.rotation.y = 0; root.position.y *= 1 - k; } }
+      const s = skinOf(this.look), go = s?.tier === 2 && anim === 'dance', c = this.t % 1.9, u = Math.min(1, c / 0.95), e = u * u * (3 - 2 * u), root = this.bones[0]; if (go) { root.rotation.y = e * Math.PI * 2; root.position.y = s!.id === 'roi' ? Math.sin(u * Math.PI) * 0.34 : 0; } else { root.rotation.y = 0; root.position.y += ((p.monte ?? 0) - root.position.y) * k; } root.position.z += ((p.avance ?? 0) - root.position.z) * k; }
     const f = this.face, q = 1 - Math.exp(-dt * 18); f.mouth += (Math.max(p.mouth, D.smile && p.mouth > 0.1 ? 0.5 : 0) - f.mouth) * q; f.brow += (p.brow + (D.brow ?? 0) * 0.35 - f.brow) * q; f.browTilt += (p.browTilt - (D.brow ?? 0) * 0.28 - f.browTilt) * q; f.lid += (p.lid - f.lid) * q;
     this.blink -= dt; if (this.blink < -0.13) this.blink = 1.5 + Math.random() * 4; const lid = this.blink < 0 ? 1 : f.lid;
     for (const [n, s] of [['L', 1], ['R', -1]] as [string, number][]) { const b = this.bones[B['brow' + n]]; b.position.y = 0.345 + f.brow * 0.022; b.rotation.z = s * f.browTilt; this.bones[B['lid' + n]].rotation.x = -1.35 + lid * 1.75; }
@@ -292,5 +293,5 @@ export class CharacterView {
   distance(d: number) { const f = this.far ? d > 6.5 : d > 7.5; if (f === this.far) return; const k = f ? FAR : NEAR; if (!cache.has(this.look + ':' + k)) { if (!queue.some((q) => q[0] === this.look && q[1] === k)) queue.push([this.look, k]); return; } this.far = f; this.mesh.geometry = build(this.look, k); }
   /** Les silhouettes lointaines ne projettent pas d'ombre. */
   shadow(on: boolean) { this.mesh.castShadow = on; }
-  dispose() { this.mesh.skeleton.dispose(); this.group.removeFromParent(); }
+  dispose() { this.acc?.fin(); this.acc = null; this.mesh.skeleton.dispose(); this.group.removeFromParent(); }
 }

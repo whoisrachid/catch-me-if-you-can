@@ -1,6 +1,6 @@
 import { DT } from '../config';
 import { Rng } from '../rng';
-import { EMOTES, PHRASES, animId, type Action, type Anim, type Body, type GameEvent, type Input, type Me, type Result, type Snap } from '../types';
+import { EMOTES, PHRASES, animId, posee, type Action, type Anim, type Body, type GameEvent, type Input, type Me, type Result, type Snap } from '../types';
 import type { Seat } from '../sim/sim';
 import { BEAM, LOADS, LOAD, M, MANAWA, MID, PLANKS, SACK, TANTIES, Y3, airborne, barrows, beamA, chefSpots, foot, loadH, pipes, plankX, point, progress, sacks, stepSite, zone } from './site';
 
@@ -44,7 +44,7 @@ export class ManawaSim {
     this.tickN++; const T = this.t; if (this.result) return; if (!this.told.started && T >= M.wait) { this.told.started = true; this.sfx('start', { x: 60, z: 24 }); this.emit({ t: 'news', text: 'Midi pile : gauche ou droite, choisis ton côté !' }); }
     for (const c of this.runners) {
       c.cd = Math.max(0, c.cd - DT); c.dashCd = Math.max(0, c.dashCd - DT); c.animT = Math.max(0, c.animT - DT); if (c.chef >= 0) { if (!c.bot) { const i = c.queue.at(-1); if (i) c.seq = i.seq; c.queue = []; } continue; }
-      const i = c.bot ? this.think(c, T) : c.queue.shift() ?? null; if (i && !c.bot) { c.seq = i.seq; c.last = i; } const m = i ?? (c.last ? { ...c.last, jump: false } : null), b = c.b; if (m && Math.hypot(m.mx, m.mz) > 0.05) c.animT = Math.min(c.animT, 0.3);
+      const i = c.bot ? this.think(c, T) : c.queue.shift() ?? null; if (i && !c.bot) { c.seq = i.seq; c.last = i; } const m = i ?? (c.last ? { ...c.last, jump: false } : null), b = c.b; if ((m && (Math.hypot(m.mx, m.mz) > 0.05 || m.jump)) || b.stun > T) { if (posee(c.anim)) c.animT = 0; else if (b.stun <= T) c.animT = Math.min(c.animT, 0.3); }
       const fast = c.dash > T, hit = stepSite(b, m?.mx ?? 0, m?.mz ?? 0, !!m?.jump, c.dash, this.seed, T); if (hit) { c.hits++; c.dash = 0; this.spill(c, [0, M.hit, M.sack, M.load, M.pipe, M.beam][hit] * (fast ? 1.5 : 1)); this.sfx(hit === 1 ? 'pousse' : 'glisse', b); }
       const f = foot(b.x, b.z, b.y, T); if (f && b.y <= f.y + 0.06) { c.ground = f.y; const s = zone(b.x, b.z, b.y); if (s >= 2 && s < 8 && Math.abs(b.x - MID) > 1) c.side = b.x > MID ? 1 : -1; c.cp = Math.max(c.cp, s >= 8 ? 4 : s >= 6 ? 3 : s >= 4 && f.plank < 0 ? 2 : s >= 2 ? 1 : 0); }
       else if (b.y < c.ground - 2.4 || b.y < -1) { const [x, y, z] = point(c.cp, c.side); c.falls++; this.spill(c, M.fall); this.sfx('glisse', b); Object.assign(b, { x: x + this.rng.range(-0.8, 0.8), y, z: z + this.rng.range(-0.6, 0.6), vx: 0, vz: 0, vy: 0, stun: T + 0.55, yaw: [0, (c.side * Math.PI) / 2, 0, (-c.side * Math.PI) / 2, Math.PI][c.cp] }); c.ground = y; c.dash = 0; }
