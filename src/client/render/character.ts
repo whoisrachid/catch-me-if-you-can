@@ -263,6 +263,8 @@ export class CharacterView {
   constructor(look: number, near = false) { this.far = !near; BONES.forEach(([, p, x, y, z]) => { const b = new THREE.Bone(); b.position.set(x, y, z); this.bones.push(b); if (p) this.bones[B[p]].add(b); }); this.group.add(this.bones[0]); this.setLook(look); }
   /** L'os de la tête : c'est là que se pose une bassine ou un casque. */
   get head(): THREE.Object3D { return this.bones[B.head]; }
+  /** La main droite, pour y mettre un cornet. */
+  get hand(): THREE.Object3D { return this.bones[B.handR]; }
   setLook(look: number) {
     if (look === this.look) return; this.look = look; this.rebuild(); }
   /** Refait le maillage (changement de tenue ou de qualité). */

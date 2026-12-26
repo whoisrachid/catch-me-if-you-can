@@ -1,35 +1,37 @@
 import { useState } from 'react';
+import { CFG } from '../../shared/config';
 import { nomJeu } from '../../shared/gare/gare';
 import { MAPS } from '../../shared/maps';
 import type { Lobby } from '../../shared/protocol';
-import { home, send } from '../actions';
+import { home, inviter, send } from '../actions';
 import { set, useStore } from '../core/store';
 import { voice } from '../core/voice';
 import { face } from './art';
 import { ChatBox, Panel, Speakers, Stick } from './Hud';
-import { RoundPad } from './hudkit';
+import { RoundPad, Signal } from './hudkit';
 import { Btn, Icon, act } from './kit';
 import { Pop, tap } from './Menus';
 import { Wheel } from './Wheel';
 
 /** La consigne du moment. Une seule à la fois, comme dans les jeux. */
-function consigne(l: Lobby, votes: number[] | undefined, quais: string[], quai: number): { t: string; hot?: boolean } {
+function consigne(l: Lobby, votes: number[] | undefined, quais: string[], quai: number, etal: boolean): { t: string; hot?: boolean } {
   if (l.state === 'game') return { t: 'Une manche se termine…' }; if (!votes) return { t: 'Les gbakas arrivent…' };
   if (l.state === 'count') { const top = Math.max(...votes), ex = quais.filter((_, i) => votes[i] === top); return { t: ex.length > 1 ? `Le sort choisit ! Départ dans ${l.count}` : `${nomJeu(ex[0])} ! Départ dans ${l.count}`, hot: true }; }
-  if (quai < 0) return { t: 'Va dans le cercle de ton jeu' }; const on = l.players.filter((p) => p.online), reste = on.length - votes.reduce((a, b) => a + b, 0);
+  if (etal) return { t: 'Prends un cornet d’alloco' }; if (quai < 0) return { t: 'Va dans le cercle de ton jeu' }; const on = l.players.filter((p) => p.online), reste = on.length - votes.reduce((a, b) => a + b, 0);
   if (on.length < 2) return { t: 'Invite un ami, ou lance avec des bots' }; const loin = on.filter((p) => !p.la); return { t: loin.length === 1 && reste === 1 ? `On attend ${loin[0].name}` : `On attend encore ${reste} joueur${reste > 1 ? 's' : ''}` };
 }
 /** Le lobby : la gare de gbakas. */
 export function GareView() {
   const l = useStore((s) => s.lobby), g = useStore((s) => s.hud?.gare), m = useStore((s) => s.hud?.me?.gare), me = useStore((s) => s.myId), touch = useStore((s) => s.touch), panel = useStore((s) => s.panel), typing = useStore((s) => s.typing), toasts = useStore((s) => s.toasts), [ok, setOk] = useState(false), [liste, setListe] = useState(false); if (!l) return null;
-  const c = consigne(l, g?.votes, g?.quais ?? [], m?.quai ?? -1), last = toasts[toasts.length - 1], host = l.host === me, copie = () => { navigator.clipboard?.writeText(l.code).then(() => { setOk(true); setTimeout(() => setOk(false), 1500); }).catch(() => {}); };
+  const c = consigne(l, g?.votes, g?.quais ?? [], m?.quai ?? -1, !!m?.etal), last = toasts[toasts.length - 1], host = l.host === me, copie = () => { navigator.clipboard?.writeText(l.code).then(() => { setOk(true); setTimeout(() => setOk(false), 1500); }).catch(() => {}); };
   return <><div className="hud cam gare">{touch && <Wheel />}
-    <div className="top"><div className="tl"><Btn kind="quiet" icon="back" label="Quitter le salon" onClick={home} /><Btn kind="quiet" icon="user" label="Mon perso" onClick={() => set({ screen: 'look' })} /><Btn kind="quiet" icon="users" label="Joueurs et réglages du salon" onClick={() => setListe(true)} /></div>
+    <div className="top"><div className="tl"><Btn kind="quiet" icon="back" label="Quitter le salon" onClick={home} /><Btn kind="quiet" icon="user" label="Mon perso" onClick={() => set({ screen: 'look' })} /><Btn kind="quiet" icon="users" label="Joueurs et réglages du salon" onClick={() => setListe(true)} /><Btn kind="quiet" icon="gear" label="Réglages du jeu" onClick={() => set({ settingsOpen: true, panel: null, wheel: null })} /></div>
       <div className="mid">{last ? <div key={last.id} className={`msg ${last.tone}`} role="status">{last.text}</div> : <div className={`msg ${c.hot ? 'order' : 'goal'}`} role="status">{c.t}</div>}</div>
-      <button type="button" className="tr code" aria-label={`Copier le code ${l.code}`} onClick={tap(copie)}><small>Code</small><b>{ok ? 'Copié !' : l.code}</b></button></div>
+      <div className="qui"><div className={`etat ${l.isPrivate ? 'prive' : ''}`}><Icon i={l.isPrivate ? 'lock' : 'globe'} s={22} /><span>{l.isPrivate ? 'Privé' : 'Public'}</span><i>{`${l.players.length}/${CFG.maxPlayers}`}</i></div>
+        {l.isPrivate ? <button type="button" className="codeg" aria-label={`Copier le code ${l.code}`} onClick={tap(copie)}><b>{ok ? 'Copié !' : l.code}</b><Icon i={ok ? 'check' : 'copy'} s={18} /></button> : <button type="button" className="inv" aria-label="Inviter un ami dans ce salon" onClick={tap(() => void inviter().then((c) => { if (c) { setOk(true); setTimeout(() => setOk(false), 1800); } }))}><Icon i={ok ? 'check' : 'invite'} s={20} /><span>{ok ? 'Copié !' : 'Inviter'}</span></button>}</div></div>{!typing && <Signal toujours />}
     {typing && touch && <ChatBox />}
     <div className="view"></div>
-    {touch && typing ? null : touch && panel ? <div className="sheetrow"><Panel /></div> : <div className="bottom"><div className="left"><Speakers />{touch ? <Stick /> : <ChatBox />}</div><div className="slot">{host && l.state !== 'game' && !(l.state === 'count' && l.force) && !typing && <Btn kind="main" icon="play" className="lancer" onClick={() => send('start')}>{l.state === 'count' ? 'Partir' : 'Lancer'}</Btn>}</div><div className="right">{!touch && panel ? <Panel /> : <RoundPad small={!touch && <Btn kind="quiet" icon="talk" label="Écrire (Entrée)" onClick={() => set({ typing: true, panel: null })} />} b={{ icon: 'dance', label: 'Danser', k: 'E', look: m?.dance ? 'on' : 'green', onPress: () => act({ a: 'use' }) }} />}</div></div>}
+    {touch && typing ? null : touch && panel ? <div className="sheetrow"><Panel /></div> : <div className="bottom"><div className="left"><Speakers />{touch ? <Stick /> : <ChatBox />}</div><div className="slot">{host && l.state !== 'game' && !(l.state === 'count' && l.force) && !typing && <Btn kind="main" icon="play" className="lancer" onClick={() => send('start')}>{l.state === 'count' ? 'Partir' : 'Lancer'}</Btn>}</div><div className="right">{!touch && panel ? <Panel /> : <RoundPad small={!touch && <Btn kind="quiet" icon="talk" label="Écrire (Entrée)" onClick={() => set({ typing: true, panel: null })} />} b={{ icon: m?.etal ? 'fork' : 'dance', label: m?.etal ? 'Alloco' : 'Danser', k: 'E', look: m?.etal ? 'mega' : m?.dance ? 'on' : 'green', onPress: () => act({ a: 'use' }) }} />}</div></div>}
   </div>{liste && <Salon l={l} host={host} close={() => setListe(false)} />}</>;
 }
 /** Qui est là, qui l'on coupe, et pour l'hôte les réglages de la prochaine manche. */

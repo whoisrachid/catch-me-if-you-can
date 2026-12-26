@@ -17,7 +17,7 @@ import { World } from './render/world';
 import { BoroWorld } from './render/boro';
 import { GarbaWorld } from './render/garba';
 import { B, ROOF, forceAt, stepRoof } from '../shared/boro/road';
-import { GareWorld } from './render/gare';
+import { GareWorld, cornet } from './render/gare';
 import { GARE, quaiX, stepGare } from '../shared/gare/gare';
 import { ManawaWorld, type Carrier } from './render/manawa';
 import { stepYard } from '../shared/garba/yard';
@@ -30,14 +30,14 @@ const CREW = [0, 9 * 4 + 1, 2 * 4, 3 * 4 + 2, 6 * 4 + 1], PLACE: [number, number
 const GBAKA = skinLook(SKINS[6].id);
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 
-interface Frame { t: number; e: Map<number, number[]> }
-interface Actor { v: CharacterView; x: number; z: number; speed: number; seen: number; lastStep: number }
+interface Frame { t: number; e: Map<number, number[]>; b?: [number, number, number] }
+interface Actor { v: CharacterView; x: number; z: number; speed: number; seen: number; lastStep: number; cornet?: THREE.Object3D }
 interface Bubble { el: HTMLDivElement; until: number }
 
 /** Assemble tout : session, prédiction, interpolation, caméra et affichage. */
 export class Game {
   ctl: Controls; session: Session | null = null; private map: GameMap = MAPS.musee; private world!: World | BoroWorld | GarbaWorld | ManawaWorld | GareWorld; /** heure de la partie telle que la vit le joueur */ boroTime = 0; private mini: MiniId | 'gare' | null = 'boro'; private get boro() { return this.mini === 'boro'; } private lean = 0; private road = 0; private roadAt = 0; private jolt = 0; private falls = new Map<number, { x: number; y: number; z: number; vy: number; vx: number }>(); private scene = new THREE.Scene(); private cam = new THREE.PerspectiveCamera(58, 1, 0.08, 135); private gl: THREE.WebGLRenderer;
-  private frames: Frame[] = []; private offset = 0; private actors = new Map<number, Actor>(); private snap: Snap | null = null; private me: Me | null = null;
+  /** retard d'affichage des autres : 0,12 s, jusqu'à 0,32 s quand le wifi hoquette */ private retard = 0.12; private jit = 0; private recu = 0; private frames: Frame[] = []; private offset = 0; private actors = new Map<number, Actor>(); private snap: Snap | null = null; private me: Me | null = null;
   private body: Body = { x: 24, y: 0, z: 20, vy: 0, yaw: 0 }; private prev: Body = { ...this.body }; private fix = new THREE.Vector3(); private pending: Input[] = []; private outbox: Input[] = []; private seq = 0; private acc = 0; private wasLock = false;
   private camD = 3.3; private focus = new THREE.Vector3(24, 1.4, 20); private last = performance.now(); private heroes: CharacterView[] = []; private bubbles = new Map<number, Bubble>(); private tags = new Map<number, HTMLDivElement>(); private marker: HTMLDivElement; private open: Box[]; private shut: Box[]; private fpsT = 0; private fpsN = 0; private slow = 0; private ratio = 1; private q: Profile = profile(); private built = ''; private fast = 0; private due = 0; private flick = 0; private moving: Input | null = null; private hudAt = 0; private pouet = 0; private votes: HTMLDivElement[] = [];
 
@@ -67,7 +67,7 @@ export class Game {
 
   onSnap(s: Snap) {
     const t = s.t * DT, e = new Map<number, number[]>(); for (let i = 0; i < s.e.length; i += STRIDE) e.set(s.e[i], s.e.slice(i, i + STRIDE)); const est = t - performance.now() / 1000; this.offset = this.frames.length ? Math.max(this.offset - 0.002, Math.min(est, this.offset + 0.05)) : est; if (Math.abs(est - this.offset) > 1) { this.offset = est; this.frames = []; }
-    this.frames.push({ t, e }); while (this.frames.length > 12) this.frames.shift(); const first = !this.me; this.snap = s; this.me = s.me;
+    { /* réseau irrégulier : on affiche les autres un peu plus tard, pour qu'ils ne sautent pas */ const now = performance.now() / 1000, trou = this.recu ? now - this.recu : 0; this.recu = now; this.jit = Math.max(this.jit * 0.985, Math.min(0.4, trou - 0.066)); } this.frames.push({ t, e, b: s.gare?.balle }); while (this.frames.length > 12) this.frames.shift(); const first = !this.me; this.snap = s; this.me = s.me;
     if (s.me) {
       const m = s.me, old = new THREE.Vector3(this.body.x, this.body.y, this.body.z), dx = this.prev.x - old.x, dy = this.prev.y - old.y, dz = this.prev.z - old.z, dw = this.prev.yaw - this.body.yaw; this.pending = this.pending.filter((i) => i.seq > m.seq); const b: Body = { x: m.x, y: m.y, z: m.z, vy: m.vy, yaw: m.yaw, vx: m.vx, vz: m.vz, stun: m.stun };
       if (this.mini) { let T = t; if (!m.lock) for (const i of this.pending) this.step(b, i.mx, i.mz, i.jump, (T += DT)); this.boroTime = m.lock ? Math.max(this.boroTime, t) : T; } else if (!m.lock) for (const i of this.pending) stepBody(b, i.mx, i.mz, i.run, i.jump, m.role === 'police', DT, s.cell ? this.open : this.shut); const jump = first || Math.hypot(old.x - b.x, old.z - b.z) > 2.5; if (jump) this.fix.set(0, 0, 0); else this.fix.add(old.sub(new THREE.Vector3(b.x, b.y, b.z))); this.body = b; if (jump || m.lock) this.prev = { ...b }; else this.prev = { ...b, x: b.x + dx, y: b.y + dy, z: b.z + dz, yaw: b.yaw + dw };
@@ -78,7 +78,7 @@ export class Game {
 
   onEvents(l: GameEvent[]) {
     for (const e of l) {
-      if (e.t === 'say') this.say(e.id, e.text); else if (e.t === 'sfx') audio.play(e.s, e.x, e.z); else if (e.t === 'news') toast(e.text, 'news', 4600); else if (e.t === 'toast') { toast(e.text, e.tone ?? 'info', 5200); if (e.tone && e.tone !== 'info') audio.play(e.tone); }
+      if (e.t === 'say') { this.say(e.id, e.text); if (e.id > 200 && this.world instanceof GareWorld) this.world.servi(); } else if (e.t === 'sfx') audio.play(e.s, e.x, e.z); else if (e.t === 'news') toast(e.text, 'news', 4600); else if (e.t === 'toast') { toast(e.text, e.tone ?? 'info', 5200); if (e.tone && e.tone !== 'info') audio.play(e.tone); }
       else { set({ verdict: e }); audio.play(e.ok ? 'good' : 'bad'); setTimeout(() => { if (get().verdict === e) set({ verdict: null }); }, 6500); }
     }
   }
@@ -114,9 +114,10 @@ export class Game {
   }
 
   private draw(dt: number, now: number, playing: boolean) {
-    if (!this.frames.length) return; const T = now / 1000 + this.offset - 0.12; let a = this.frames[0], b = a; for (const f of this.frames) { if (f.t <= T) a = f; b = f; if (f.t > T) break; } const k = b.t > a.t ? Math.max(0, Math.min(1, (T - a.t) / (b.t - a.t))) : 0;
+    if (!this.frames.length) return; { const w = Math.max(0.12, Math.min(0.32, 0.07 + this.jit)); this.retard += (w - this.retard) * Math.min(1, dt * (w > this.retard ? 3 : 0.4)); } const T = now / 1000 + this.offset - this.retard; let a = this.frames[0], b = a; for (const f of this.frames) { if (f.t <= T) a = f; b = f; if (f.t > T) break; } const k = b.t > a.t ? Math.max(0, Math.min(1, (T - a.t) / (b.t - a.t))) : 0;
+    if (this.world instanceof GareWorld && b.b) { const p = a.b ?? b.b, q = b.b; this.world.balle(p[0] + (q[0] - p[0]) * k, p[1] + (q[1] - p[1]) * k, p[2] + (q[2] - p[2]) * k); }
     for (const [id, eb] of b.e) {
-      const ea = a.e.get(id) ?? eb; let o = this.actors.get(id); if (!o) { o = { v: new CharacterView(eb[1]), x: ea[2], z: ea[4], speed: 0, seen: 0, lastStep: 0 }; this.scene.add(o.v.group); this.actors.set(id, o); } o.seen = now; o.v.setLook(eb[1]);
+      const ea = a.e.get(id) ?? eb; let o = this.actors.get(id); if (!o) { o = { v: new CharacterView(eb[1]), x: ea[2], z: ea[4], speed: 0, seen: 0, lastStep: 0 }; this.scene.add(o.v.group); this.actors.set(id, o); } o.seen = now; o.v.setLook(eb[1]); if (this.mini === 'gare' && !!(eb[7] & FLAG.cornet) !== !!o.cornet) { if (o.cornet) { o.cornet.removeFromParent(); o.cornet = undefined; } else o.v.hand.add((o.cornet = cornet())); }
       const far = Math.hypot(eb[2] - ea[2], eb[4] - ea[4]) > 1.5, q = far ? 1 : k; let x = ea[2] + (eb[2] - ea[2]) * q, y = ea[3] + (eb[3] - ea[3]) * q, z = ea[4] + (eb[4] - ea[4]) * q, yaw = ea[5] + wrap(eb[5] - ea[5]) * q, anim: Anim = ANIMS[(k > 0.5 ? eb : ea)[6]];
       if (playing && this.me?.id === id) {
         const m = this.me, r = this.acc / DT, B = this.body, P = this.prev; x = P.x + (B.x - P.x) * r + this.fix.x; y = Math.max(0, P.y + (B.y - P.y) * r + this.fix.y); z = P.z + (B.z - P.z) * r + this.fix.z; yaw = P.yaw + wrap(B.yaw - P.yaw) * r; if ((m.boro || m.manawa) && m.lock) yaw = m.yaw;
@@ -149,7 +150,7 @@ export class Game {
   /** Un pas de déplacement selon le minijeu. Rend quelque chose si le joueur vient d'être secoué. */
   private step(b: Body, mx: number, mz: number, jump: boolean, t: number) { const m = this.me!, s = this.snap!; return m.gare ? stepGare(b, mx, mz, jump) : m.manawa ? stepSite(b, mx, mz, jump, m.manawa.dash, s.manawa!.seed, t) : m.garba ? stepYard(b, mx, mz, jump, m.garba.has, m.garba.dash, m.garba.hot, t) : stepRoof(b, mx, mz, jump, !!m.boro?.dance && !mx && !mz, t, s.boro?.ev ?? []); }
   /** Heure affichée de la route : celle du joueur tant qu'il court, celle des autres quand il regarde. */
-  private roadTime(now: number) { const want = this.me?.lock || !this.me ? Math.max(0, now / 1000 + this.offset - 0.12) : this.boroTime + this.acc, at = now / 1000; this.road += Math.max(0, at - this.roadAt); this.roadAt = at; const e = want - this.road; this.road = Math.abs(e) > 0.6 ? want : this.road + e * 0.08; return this.road; }
+  private roadTime(now: number) { const want = this.me?.lock || !this.me ? Math.max(0, now / 1000 + this.offset - this.retard) : this.boroTime + this.acc, at = now / 1000; this.road += Math.max(0, at - this.roadAt); this.roadAt = at; const e = want - this.road; this.road = Math.abs(e) > 0.6 ? want : this.road + e * 0.08; return this.road; }
   /** Caméra du toit : plus haute et plus large, elle penche dans les virages. Une fois tombé, elle suit le bus. */
   private roofCamera(dt: number, now: number) {
     const c = this.cam, m = this.me!, out = !!m.boro?.rank, a = this.actors.get(m.id), ev = this.snap?.boro?.ev ?? [], [fx, fz] = forceAt(ev, this.roadTime(now)), tall = view.h > view.w; const to = out || !a ? new THREE.Vector3(ROOF.x, 0.6, ROOF.z) : a.v.group.position.clone().setY(Math.max(0, a.v.group.position.y) * 0.5 + 1.1);
@@ -167,9 +168,10 @@ export class Game {
   }
 
   private labels(now: number, playing: boolean) {
-    for (const [id, b] of this.bubbles) { const a = this.actors.get(id); if (!a || now > b.until) { b.el.remove(); this.bubbles.delete(id); continue; } const p = a.v.group.position; this.place(b.el, p.x, p.y + (a.v.anim.startsWith('sit') || a.v.anim === 'eat' ? 1.4 : 1.86) + (this.mini === 'manawa' ? 0.42 : 0) + topOf(a.v.look), p.z, playing ? (get().touch ? 7 : 10) : 6); }
+    for (const [id, b] of this.bubbles) { const a = this.actors.get(id), h = this.world instanceof GareWorld ? this.world.pnj(id) : null; if (h && now <= b.until) { this.place(b.el, h.x, h.y + h.top, h.z, 26); continue; } if (!a || now > b.until) { b.el.remove(); this.bubbles.delete(id); continue; } const p = a.v.group.position; this.place(b.el, p.x, p.y + (a.v.anim.startsWith('sit') || a.v.anim === 'eat' ? 1.4 : 1.86) + (this.mini === 'manawa' ? 0.42 : 0) + topOf(a.v.look), p.z, playing ? (get().touch ? 7 : 10) : 6); }
     const s = this.snap, want = new Map<number, [string, string]>(); if (playing && s && this.me) { for (const [id, n] of s.cops) if (id !== this.me.id) want.set(id, [n, 'cop']); for (const [id, n] of this.me.mates) want.set(id, [n, 'mate']); const e = this.frames.at(-1)?.e; if (e) for (const [id, v] of e) if (v[7] & FLAG.alert) want.set(id, ['!', 'alert']); }
     const gare = this.mini === 'gare', names = new Set(get().talking.map((t) => t[1])), speaking = { has: (id: number) => (gare ? names.has(want.get(id)?.[0] ?? '') : get().talking.some((t) => t[0] === id)) };
+    if (playing && gare && this.me && this.world instanceof GareWorld) { const c = this.world.crier(); if (c) this.say(...c); }
     const G = playing && gare ? s?.gare : null; if (G || this.votes.length) { const top = G ? Math.max(1, ...G.votes) : 0; for (let i = 0; i < 4; i++) { const el = (this.votes[i] ??= this.layer.appendChild(document.createElement('div'))), v = G?.votes[i] ?? 0; el.className = `vote ${v === top ? 'tete' : ''}`; if (!v) { el.style.display = 'none'; continue; } if (el.textContent !== String(v)) el.textContent = String(v); this.place(el, quaiX(i), 1.45, GARE.z + 4.9, 40, false); } }
     for (const [id, [n, c]] of want) { let el = this.tags.get(id); if (!el) { el = document.createElement('div'); this.layer.append(el); this.tags.set(id, el); } const a = this.actors.get(id), far = c === 'mate' && !!a && !this.mini && a.v.group.position.distanceTo(this.cam.position) > 11, txt = far ? '' : n; if (el.textContent !== txt) el.textContent = txt; el.className = `tag ${this.mini ? (this.snap?.garba?.plate.by === id ? 'rider holder' : 'rider') : c} ${far ? 'far' : ''} ${c !== 'alert' && speaking.has(id) ? 'talk' : ''}`; if (!a) { el.style.display = 'none'; continue; } const p = a.v.group.position; this.place(el, p.x, p.y + (this.bubbles.has(id) ? 2.24 : 1.77) + (this.mini === 'manawa' ? 0.42 : 0) + topOf(a.v.look), p.z, gare ? 22 : this.mini ? 8.5 : c === 'mate' ? 40 : 16, c !== 'mate'); } for (const [id, el] of this.tags) if (!want.has(id)) { el.remove(); this.tags.delete(id); }
     const u = this.me?.useAt; if (playing && u && (this.me!.use || this.me!.alt)) this.place(this.marker, u[0], u[1], u[2], 8, false); else this.marker.style.display = 'none';

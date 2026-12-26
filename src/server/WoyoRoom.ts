@@ -69,9 +69,9 @@ export class WoyoRoom extends Room {
   /** Un skin acheté pendant qu'on est dans le salon : on relit le compte avant de refuser. */
   private async look(p: Joueur, m: unknown) { if (p.compte && Number.isInteger(m) && isSkin(m as number) && !p.own.includes(SKINS[(m as number) - 64].id)) p.own = (await lireCompte(p.compte).catch(() => null))?.own ?? p.own; p.look = this.allowed(p, m); const g = this.gare?.byKey.get(p.id); if (g) g.look = p.look; this.sync(); }
   /** Coupure réseau : un bot tient la place pendant 40 secondes. */
-  async onDrop(c: Client) { const p = this.players.get(c.sessionId); if (p) { p.online = false; this.place(p); } this.sim?.setBot(c.sessionId, true); this.sync(); try { await this.allowReconnection(c, 40); } catch { /* onLeave prend le relais */ } }
+  async onDrop(c: Client) { const p = this.players.get(c.sessionId); if (p) { p.online = false; this.gare?.fige(p.id); } this.sim?.setBot(c.sessionId, true); this.sync(); try { await this.allowReconnection(c, 40); } catch { /* onLeave prend le relais */ } }
   onReconnect(c: Client) { this.enc.delete(c.sessionId); // il lui faut un état complet
-    const p = this.players.get(c.sessionId); if (p) { p.online = true; this.place(p); } this.sim?.setBot(c.sessionId, false); this.sync(); }
+    const p = this.players.get(c.sessionId); if (p) p.online = true; this.sim?.setBot(c.sessionId, false); this.sync(); }
   onLeave(c: Client) {
     const p = this.players.get(c.sessionId); if (p) { p.la = false; this.place(p); }
     this.players.delete(c.sessionId); this.turns.delete(c.sessionId); this.hears.delete(c.sessionId); this.spoke.delete(c.sessionId); this.sim?.setBot(c.sessionId, true);
@@ -96,7 +96,7 @@ export class WoyoRoom extends Room {
   /** Quatre gbakas arrivent. Les joueurs y entrent à mesure qu'ils quittent leurs résultats. */
   private ouvre() { this.gare = new GareSim(this.departs.suivants()); for (const p of this.players.values()) this.place(p); this.neuf(); }
   /** Un personnage entre dans la gare ou en sort : on renvoie un état complet, sinon son fantôme resterait affiché. */
-  private place(p: Joueur) { const g = this.gare; if (g && (p.la && p.online ? g.add(p.id, p.name, p.look) : g.remove(p.id))) this.neuf(); }
+  private place(p: Joueur) { const g = this.gare; if (g && (p.la ? g.add(p.id, p.name, p.look) : g.remove(p.id))) this.neuf(); }
   private neuf() { this.chars = new CharEncoder(); this.enc.clear(); }
   /** Tout le monde est devant un gbaka : on part sans que personne n'ait à cliquer. Seul, on attend du monde ou l'on lance soi-même. */
   private get complet() { const L = [...this.players.values()].filter((p) => p.online); return L.length > 1 && L.every((p) => p.la && this.gare!.quai(p.id) >= 0); }

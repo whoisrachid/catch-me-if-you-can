@@ -10,7 +10,7 @@ export const ANIMS = [
 export type Anim = (typeof ANIMS)[number];
 export const animId = (a: Anim) => ANIMS.indexOf(a);
 
-export const FLAG = { prisoner: 1, cop: 2, alert: 4, stunned: 8, out: 16, hang: 32 };
+export const FLAG = { prisoner: 1, cop: 2, alert: 4, stunned: 8, out: 16, hang: 32, cornet: 64 };
 
 /** Émotes accessibles aux touches 1 à 8. */
 export const EMOTES: { anim: Anim; label: string; dur: number }[] = [
@@ -57,7 +57,7 @@ export interface Me extends Body {
   /** Manawa : attiéké (sur 100), fin du sprint, attente avant le prochain, endroit du parcours, Tantie ressert, a servi un chef, place. */
   manawa?: { att: number; dash: number; cd: number; zone: number; fed: boolean; done: boolean; rank: number };
   /** Gare : danse en cours, quai devant lequel on se tient (-1 si aucun). */
-  gare?: { dance: boolean; quai: number };
+  gare?: { dance: boolean; quai: number; /** à portée de l'étal de la tantie */ etal: boolean };
 }
 
 export type Phase = 'mix' | 'play' | 'end';
@@ -71,7 +71,7 @@ export interface Snap {
   /** Boro : ce qui arrive sur la route. */ boro?: { ev: RoadEv[] };
   /** Garba : bouchées restantes, plat, piments disponibles, classement. */ garba?: { left: number; plate: Plate; pims: boolean[]; top: [number, number][] };
   /** Manawa : tirage des obstacles, qui a servi chaque chef (0 : personne), et par joueur attiéké et service. */ manawa?: { seed: number; chefs: number[]; top: [number, number, number][] };
-  /** Gare (lobby) : les jeux à quai et les votes de chacun. */ gare?: { quais: string[]; votes: number[] };
+  /** Gare (lobby) : les jeux à quai et les votes de chacun. */ gare?: { quais: string[]; votes: number[]; /** ballon : x, hauteur, z */ balle: [number, number, number] };
   me: Me | null;
 }
 export const STRIDE = 8;

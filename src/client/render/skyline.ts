@@ -15,19 +15,24 @@ function city() {
   }
   return b;
 }
-function cloud(b: Builder, L: [number, number, number][]) { for (const [x, y, r] of L) b.add(new THREE.IcosahedronGeometry(r, 2), '#ffffff', x, y, 0, undefined, [1, 0.82, 0.6]); for (const [x, y, r] of L) b.add(new THREE.IcosahedronGeometry(r * 0.96, 2), '#dbeefa', x, y - r * 0.2, -0.35, undefined, [1, 0.82, 0.5]); return b; }
+export const NUAGES: [number, number, number][][] = [[[-3.1, 0, 1.5], [-1.2, 0.8, 2.2], [1.3, 0.5, 1.9], [3.2, -0.1, 1.3]], [[-2.2, 0, 1.3], [-0.3, 0.6, 1.9], [1.9, 0.1, 1.5]]];
+export function cloud(b: Builder, L: [number, number, number][]) { for (const [x, y, r] of L) b.add(new THREE.IcosahedronGeometry(r, 2), '#ffffff', x, y, 0, undefined, [1, 0.82, 0.6]); for (const [x, y, r] of L) b.add(new THREE.IcosahedronGeometry(r * 0.96, 2), '#dbeefa', x, y - r * 0.2, -0.35, undefined, [1, 0.82, 0.5]); return b; }
 
+/** Le soleil : un disque, et une couronne de rayons qui tourne à part. */
+export function soleil(flat: THREE.Material) {
+  const r = new Builder().at(0, 0, 0); for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2; r.add(new THREE.ConeGeometry(0.62, 1.7, 3), '#ffb62e', Math.sin(a) * 4, Math.cos(a) * 4, 0, [0, 0, -a], [1, 1, 0.2]); }
+  const d = new Builder().at(0, 0, 0); d.add(new THREE.CircleGeometry(2.8, 36), '#ffd23f', 0, 0, 0.1).add(new THREE.CircleGeometry(2.15, 32), '#ffe680', -0.15, 0.15, 0.2);
+  const rays = new THREE.Group(), g = new THREE.Group(); rays.add(r.mesh(flat, false)); g.add(rays, d.mesh(flat, false)); return { g, rays };
+}
 /** Le fond de l'accueil : tours au loin, nuages et soleil. Trois appels de dessin, rien pendant les parties. */
 export class Skyline {
-  readonly group = new THREE.Group(); private clouds: THREE.Object3D[] = []; private sun = new THREE.Group(); private towers = new THREE.Group(); private road = new THREE.Vector3(); private rays: THREE.Object3D; private v = new THREE.Vector3(); private edge = [0, 0, 0, 0]; private asked = 0; private low = 0;
+  readonly group = new THREE.Group(); private clouds: THREE.Object3D[] = []; private sun: THREE.Group; private towers = new THREE.Group(); private road = new THREE.Vector3(); private rays: THREE.Object3D; private v = new THREE.Vector3(); private edge = [0, 0, 0, 0]; private asked = 0; private low = 0;
   constructor(parent: THREE.Group, x: number, y: number, z: number) {
     const low = Builder.low; Builder.low = false;
     const m = city().mesh(new THREE.MeshLambertMaterial({ vertexColors: true, emissive: '#4d5a66', fog: false }), false) as THREE.Mesh, o = this.towers; m.receiveShadow = false; o.add(m); this.road.set(x, y, z); o.rotation.y = 0.2; this.group.add(o);
     const flat = new THREE.MeshBasicMaterial({ vertexColors: true, fog: false });
-    for (const L of [[[-3.1, 0, 1.5], [-1.2, 0.8, 2.2], [1.3, 0.5, 1.9], [3.2, -0.1, 1.3]], [[-2.2, 0, 1.3], [-0.3, 0.6, 1.9], [1.9, 0.1, 1.5]]] as [number, number, number][][]) { const c = new THREE.Group(); c.add(cloud(new Builder().at(0, 0, 0), L).mesh(flat, false)); this.clouds.push(c); this.group.add(c); }
-    const r = new Builder().at(0, 0, 0); for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2; r.add(new THREE.ConeGeometry(0.62, 1.7, 3), '#ffb62e', Math.sin(a) * 4, Math.cos(a) * 4, 0, [0, 0, -a], [1, 1, 0.2]); }
-    const d = new Builder().at(0, 0, 0); d.add(new THREE.CircleGeometry(2.8, 36), '#ffd23f', 0, 0, 0.1).add(new THREE.CircleGeometry(2.15, 32), '#ffe680', -0.15, 0.15, 0.2);
-    this.rays = new THREE.Group(); this.rays.add(r.mesh(flat, false)); this.sun.add(this.rays, d.mesh(flat, false)); this.group.add(this.sun); Builder.low = low; parent.add(this.group);
+    for (const L of NUAGES) { const c = new THREE.Group(); c.add(cloud(new Builder().at(0, 0, 0), L).mesh(flat, false)); this.clouds.push(c); this.group.add(c); }
+    const S = soleil(flat); this.sun = S.g; this.rays = S.rays; this.group.add(this.sun); Builder.low = low; parent.add(this.group);
   }
   /** Nuages et soleil se rangent d'après l'écran : jamais sous le logo ni sous les boutons du haut. */
   place(cam: THREE.PerspectiveCamera, now: number, w: number, h: number, box: () => [logoRight: number, cornerLeft: number, cornerBottom: number, logoBottom: number]) {

@@ -1,13 +1,14 @@
-"""Compose et enregistre la musique du jeu : un coupé décalé doux, original, qui boucle sans coupure.
+"""Compose et enregistre la musique du jeu : un coupé décalé posé, original, qui boucle sans coupure.
+Guitare en boucle, kora, balafon, percussions à la main. Calme : on doit pouvoir jouer une heure sans y penser.
 Usage : python3 tools/musique.py  (demande numpy, scipy et ffmpeg)"""
 import subprocess, numpy as np
 from scipy.signal import lfilter, butter, sosfilt, fftconvolve
-SR, BPM, BARS = 44100, 122, 24
+SR, BPM, BARS = 44100, 100, 24
 S = 60 / BPM / 4                       # une double croche
 LOOP = int(round(BARS * 16 * S * SR))  # la boucle, en échantillons
 rng = np.random.default_rng(225)
 N = LOOP * 3                            # trois tours : on garde celui du milieu, le raccord est parfait
-buses = {k: np.zeros((N, 2)) for k in ('drums', 'bass', 'gtr', 'mel', 'pad')}
+buses = {k: np.zeros((N, 2)) for k in ('perc', 'bass', 'gtr', 'kora', 'bala', 'pad')}
 hz = lambda m: 440 * 2 ** ((m - 69) / 12)
 def put(bus, y, step, vol=1., pan=0., late=0.):
     for lap in (0, 1, 2):
@@ -22,70 +23,60 @@ def memo(f):
         if k not in cache: cache[k] = f(*a)
         return cache[k]
     return g
+def corde(m, d, bright, sus, pluck):    # corde pincée (Karplus-Strong), accordée au centième de ton près
+    f = hz(m); per = SR / f - .5; n = int(per); fr = per - n; L = int(d * SR); x = np.zeros(L); e = filt(rng.uniform(-1, 1, n), 'lowpass', bright); k = max(1, int(n * pluck)); e = e - np.roll(e, k); x[:n] = e
+    a = np.zeros(n + 3); a[0] = 1; g = sus ** (220 / f); a[n] = -g * .5 * (1 - fr); a[n + 1] = -g * .5; a[n + 2] = -g * .5 * fr
+    t = T(d); y = lfilter([1], a, x)[:len(t)]; y = y * np.minimum(1, t * 700) * np.minimum(1, (d - t) * 22); return y / (np.abs(y).max() + 1e-9)
 @memo
-def guitar(m, d, bright):              # corde pincée (Karplus-Strong), son clair et étouffé
-    f = hz(m); n = int(SR / f); L = int(d * SR); x = np.zeros(L); x[:n] = filt(rng.uniform(-1, 1, n), 'lowpass', bright); a = np.zeros(n + 2); a[0] = 1; g = .5 * .9945 ** (f / 220 + .4); a[n] = -g; a[n + 1] = -g
-    y = lfilter([1], a, x); t = T(d); y = y[:len(t)] * np.exp(-t * 3.2) * np.minimum(1, (d - t) * 60); y = filt(y, 'highpass', 180); return y / (np.abs(y).max() + 1e-9)
+def guitare(m, d): return filt(filt(corde(m, d, 2600, .985, .16), 'highpass', 150), 'lowpass', 4200) * np.exp(-T(d) * 1.9)
+@memo
+def kora(m): d = 1.7; y = corde(m, d, 5200, .994, .09); return filt(y, 'highpass', 220) * np.exp(-T(d) * 1.7)
 @memo
 def balafon(m):
-    f, t = hz(m), T(.7); y = np.sin(2 * np.pi * f * t) * np.exp(-t * 7.5) + .28 * np.sin(2 * np.pi * f * 3.93 * t) * np.exp(-t * 22) + .1 * np.sin(2 * np.pi * f * 9.2 * t) * np.exp(-t * 50) + .1 * np.sin(2 * np.pi * f * 2.01 * t) * np.exp(-t * 11); return y * np.minimum(1, t * 900)
+    f, t = hz(m), T(.8); y = np.sin(2 * np.pi * f * t) * np.exp(-t * 6.5) + .2 * np.sin(2 * np.pi * f * 3.93 * t) * np.exp(-t * 24) + .1 * np.sin(2 * np.pi * f * 2.01 * t) * np.exp(-t * 10); return y * np.minimum(1, t * 500)
 @memo
 def bass(m, d):
-    f, t = hz(m), T(d); y = np.sin(2 * np.pi * f * t) + .35 * np.sin(4 * np.pi * f * t) * np.exp(-t * 6) + .12 * np.sin(6 * np.pi * f * t) * np.exp(-t * 10); return np.tanh(y * 1.3) * np.minimum(1, t * 250) * np.exp(-t * 1.6) * np.minimum(1, (d - t) * 45)
-@memo
-def flute(m, d):                       # mélodie douce, un peu sifflée
-    f, t = hz(m), T(d); v = 1 + .006 * np.sin(2 * np.pi * 5.4 * t) * np.minimum(1, t * 4); p = 2 * np.pi * np.cumsum(f * v) / SR; y = np.sin(p) + .22 * np.sin(2 * p) + .07 * np.sin(3 * p) + .03 * filt(rng.normal(size=len(t)), 'bandpass', [f * .9, min(f * 2.2, 15000)]); return y * np.minimum(1, t * 28) * np.minimum(1, (d - t) * 14)
+    f, t = hz(m), T(d); y = np.sin(2 * np.pi * f * t) + .3 * np.sin(4 * np.pi * f * t) * np.exp(-t * 5) + .08 * np.sin(6 * np.pi * f * t) * np.exp(-t * 9); return y * np.minimum(1, t * 140) * np.exp(-t * 1.5) * np.minimum(1, (d - t) * 30)
 @memo
 def pad(m, d):
-    t = T(d); y = sum(((hz(m) * c * t) % 1) * 2 - 1 for c in (.996, 1, 1.0045)); y = filt(y, 'lowpass', 900, 2); return y / 3 * np.minimum(1, t * 3) * np.minimum(1, (d - t) * 3)
-t = T(.32); KICK = np.sin(2 * np.pi * (46 * t + 9.5 * (1 - np.exp(-t * 26)) / 2.6)) * np.exp(-t * 11) + .12 * filt(rng.normal(size=len(t)), 'lowpass', 3000) * np.exp(-t * 180)
-t = T(.18); SNARE = (.55 * np.sin(2 * np.pi * 205 * t) * np.exp(-t * 30) + .5 * filt(rng.normal(size=len(t)), 'bandpass', [1400, 7000]) * np.exp(-t * 26))
-t = T(.06); RIM = (np.sin(2 * np.pi * 1720 * t) + .6 * np.sin(2 * np.pi * 2450 * t)) * np.exp(-t * 95)
-t = T(.07); SHAKE = filt(rng.normal(size=len(t)), 'highpass', 6200) * np.exp(-t * 62) * np.minimum(1, t * 260)
-t = T(.2); CLAP = filt(rng.normal(size=len(t)), 'bandpass', [900, 4200]) * (np.exp(-t * 24) * .8 + sum(np.where((t > a) & (t < a + .009), 1, 0) for a in (0, .011, .022)))
-def conga(f, d=.26):
-    t = T(d); return np.sin(2 * np.pi * (f * t + 1.1 * (1 - np.exp(-t * 40)))) * np.exp(-t * 17) + .12 * filt(rng.normal(size=len(t)), 'bandpass', [800, 3500]) * np.exp(-t * 90)
-CO, CL, CS = conga(232), conga(176), conga(345, .12)
-# — harmonie : do, fa, sol, fa, toujours lumineuse —
-ROOT = [48, 53, 55, 53]; CH = {48: [60, 64, 67, 72, 76], 53: [60, 65, 69, 72, 77], 55: [59, 62, 67, 71, 74]}
-RIFF1 = [0, None, 2, 3, None, 2, 4, None, 3, None, 2, 3, 1, None, 2, None]   # deux guitares qui se répondent
-RIFF2 = [None, 3, None, None, 4, None, None, 3, None, 4, None, None, 3, None, None, 2]
-MEL_A = [[(0, 76, 3), (3, 79, 3), (6, 76, 2), (10, 74, 2), (12, 72, 4)], [(0, 77, 3), (3, 81, 3), (6, 77, 2), (10, 76, 2), (12, 74, 4)], [(0, 74, 3), (3, 79, 3), (6, 74, 2), (8, 76, 2), (10, 77, 2), (12, 79, 4)], [(0, 81, 3), (3, 79, 3), (6, 77, 2), (10, 76, 2), (12, 74, 3)]]
-MEL_B = [[(2, 72, 1), (3, 74, 1), (4, 76, 2), (8, 76, 1), (10, 79, 2), (14, 76, 2)], [(2, 72, 1), (3, 74, 1), (4, 77, 2), (8, 77, 1), (10, 81, 2), (14, 77, 2)], [(2, 71, 1), (3, 74, 1), (4, 79, 2), (8, 79, 1), (10, 83, 2), (14, 79, 2)], [(0, 84, 3), (4, 81, 2), (7, 79, 2), (10, 77, 2), (13, 74, 2)]]
-hum = lambda a=.004: float(rng.uniform(0, a))
+    t = T(d); y = sum(np.sin(2 * np.pi * hz(m) * c * t) + .25 * np.sin(4 * np.pi * hz(m) * c * t) for c in (.997, 1, 1.003)); return y / 3 * np.minimum(1, t * 1.6) * np.minimum(1, (d - t) * 1.6)
+t = T(.3); KICK = np.sin(2 * np.pi * (52 * t + 2.2 * (1 - np.exp(-t * 26)))) * np.exp(-t * 11) * np.minimum(1, t * 500)
+t = T(.16); BALAI = filt(rng.normal(size=len(t)), 'bandpass', [1100, 4600]) * np.exp(-t * 30) * np.minimum(1, t * 260) + .35 * np.sin(2 * np.pi * 195 * t) * np.exp(-t * 34)   # la caisse claire, aux balais
+t = T(.08); SHAKE = filt(rng.normal(size=len(t)), 'bandpass', [4200, 9500]) * np.exp(-t * 48) * np.minimum(1, t * 120)
+t = T(.05); BOIS = np.sin(2 * np.pi * 1180 * t) * np.exp(-t * 95)
+def conga(f, d=.3): t = T(d); return np.sin(2 * np.pi * (f * t + .8 * (1 - np.exp(-t * 36)))) * np.exp(-t * 14) * np.minimum(1, t * 600) + .06 * filt(rng.normal(size=len(t)), 'bandpass', [700, 2600]) * np.exp(-t * 90)
+CO, CL, CS = conga(220), conga(165), conga(330, .14)
+# — harmonie : sol majeur, ouverte et douce. Deux tournes de quatre mesures —
+TOURNES = [[(43, (59, 62, 67, 71)), (48, (60, 64, 67, 71)), (40, (59, 62, 66, 71)), (50, (57, 62, 66, 69))], [(48, (60, 64, 67, 74)), (50, (62, 66, 69, 74)), (43, (59, 62, 67, 74)), (40, (59, 64, 67, 71))]]
+GUIT = [(0, 0), (3, 2), (4, 1), (6, 3), (8, 2), (11, 1), (12, 3), (14, 2)]     # l'arpège, en 3-3-2, toujours le même geste
+KORA = [[(0, 86), (2, 83), (3, 81), (6, 79), (10, 83)], [(1, 79), (3, 81), (4, 83), (7, 86), (10, 84), (12, 83)], [(0, 83), (3, 79), (4, 78), (6, 79), (10, 74)], [(2, 81), (3, 78), (4, 74), (8, 76), (10, 78)]]
+KORB = [[(0, 79), (3, 84), (6, 83), (10, 79)], [(0, 81), (3, 86), (6, 84), (8, 83), (10, 81)], [(0, 83), (3, 79), (6, 74), (8, 76), (10, 79)], [(2, 76), (3, 79), (6, 83), (10, 79)]]
+BALA = [[(0, 71), (3, 74), (6, 79), (10, 74)], [(0, 72), (3, 76), (6, 79), (12, 76)], [(0, 71), (3, 74), (6, 78), (10, 74)], [(0, 69), (3, 74), (6, 78), (11, 74)]]
+hum = lambda a=.006: float(rng.uniform(0, a))
 for bar in range(BARS):
-    sec, k = bar // 8, bar * 16; r = ROOT[bar % 4]; c = CH[r]; fill = bar % 8 == 7
-    for q in (0, 4, 8, 12):
-        if not (sec == 2 and bar % 8 < 2 and q in (4, 12)): put('drums', KICK, k + q, .6)
-    for q, v in ((3, .46), (6, .6), (10, .42), (12, .66), (15, .24)): put('drums', SNARE, k + q, v * (.55 if sec == 0 else .72), .08, hum())  # la caisse claire « coupé décalé », 3-3-4
-    if fill:
-        for q, v in ((13, .4), (14, .5), (15, .62)): put('drums', SNARE, k + q, v * .7, .08)
-    for q in range(16): put('drums', SHAKE, k + q, (.3 if q % 4 == 2 else .19 if q % 2 == 0 else .12) * rng.uniform(.85, 1.1), .35, hum() + (.008 if q % 2 else 0))
-    for q, s, v in ((2, CS, .2), (4, CL, .3), (7, CO, .34), (8, CO, .24), (11, CS, .2), (14, CO, .34), (15, CO, .26)): put('drums', s, k + q, v, -.4, hum())
-    for q in (0, 3, 6, 10, 12): put('drums', RIM, k + q, .07 if sec else .1, -.2, hum(.003))
-    if sec:
-        for q in (4, 12): put('drums', CLAP, k + q, .17, 0, .004)
-    for q, o, d, v in ((0, 0, 2.6, .9), (3, 0, 2, .7), (6, 7, 1.8, .72), (8, 12, 1.4, .5), (10, 7, 1.8, .68), (12, 0, 2, .82), (14, -5 if r > 50 else 4, 1.8, .6)): put('bass', bass(r - 12 + o if r - 12 + o > 34 else r + o, round(d * S, 3)), k + q, v)
-    for q in range(16):
-        if RIFF1[q] is not None: put('gtr', guitar(c[RIFF1[q]] + 12, .42, 4200), k + q, .27 * (1.15 if q % 4 == 0 else .9) * rng.uniform(.9, 1.05), -.5, hum())
-        if RIFF2[q] is not None and sec: put('gtr', guitar(c[RIFF2[q]] + 12, .36, 5200), k + q, .22 * rng.uniform(.9, 1.05), .5, hum())
-    if sec == 0:
-        for q, m, d in MEL_A[bar % 4]: put('mel', balafon(m), k + q, .3, .18, hum()); put('mel', balafon(m - 12), k + q, .12, .18)
-    elif sec == 1:
-        for q, m, d in MEL_B[bar % 4]: put('mel', flute(m, round(d * S * 1.12, 3)), k + q, .15, .1, hum(.006)); put('mel', balafon(m), k + q, .13, -.15)
-    else:
-        for q, m, d in MEL_A[bar % 4]: put('mel', flute(m, round(d * S * 1.1, 3)), k + q, .12, -.1, hum(.006))
-        for q, m, d in MEL_A[bar % 4]: put('mel', balafon(m + (3 if m in (72, 74) else 4) if m != 77 else 81), k + q, .15, .25, hum())
-        for q in (6, 14): put('gtr', sum(guitar(n, .3, 3000) for n in c[1:4]), k + q, .08, .15)
-    for n in c[:3]: put('pad', pad(n, round(16 * S + .25, 3)), k, .055 if sec == 0 else .045, {0: -.6, 1: 0, 2: .6}[c.index(n)])
-# — mixage : un peu d'espace, la basse respire avec la grosse caisse, niveau doux —
-t = T(1.1); IR = np.stack([filt(rng.normal(size=len(t)), 'bandpass', [350, 6000]) * np.exp(-t * 5.2) for _ in '12'], 1); IR /= np.sqrt((IR ** 2).sum(0))
-send = buses['gtr'] * .16 + buses['mel'] * .24 + buses['pad'] * .1 + buses['drums'] * .035
-wet = np.stack([fftconvolve(send[:, i], IR[:, i])[:N] for i in (0, 1)], 1)
-duck = np.ones(N); beat = 4 * S * SR
-ph = (np.arange(N) % beat) / SR; duck = 1 - .34 * np.exp(-ph * 13)
-mix = buses['drums'] * .8 + buses['bass'] * .33 * duck[:, None] + buses['gtr'] * 1.25 + buses['mel'] * 1.3 + buses['pad'] * duck[:, None] + wet * 1.
-mix = np.stack([filt(filt(mix[:, i], 'highpass', 32), 'lowpass', 13500, 1) for i in (0, 1)], 1); mix = np.tanh(mix / np.percentile(np.abs(mix), 99.8) * .62)
-PRE = int(.12 * SR); out = mix[LOOP - PRE:LOOP * 2 + int(.25 * SR)]; out = out / np.abs(out).max() * .8
-p = subprocess.Popen(['ffmpeg', '-loglevel', 'error', '-y', '-f', 'f32le', '-ar', str(SR), '-ac', '2', '-i', '-', '-c:a', 'libmp3lame', '-b:a', '64k', 'src/client/assets/musique.mp3'], stdin=subprocess.PIPE); p.communicate(out.astype('<f4').tobytes())
-print(f'boucle : {LOOP / SR:.4f} s'); np.save('/tmp/mix.npy', out)
+    sec, k = bar // 8, bar * 16; r, c = TOURNES[(bar // 4) % 2 if sec in (1, 3) else 0][bar % 4]; leger = sec == 2
+    put('perc', KICK, k, .55); put('perc', KICK, k + 8, .42)
+    if not leger: put('perc', KICK, k + 4, .22); put('perc', KICK, k + 12, .22)
+    for q, v in ((3, .3), (6, .42), (10, .26), (12, .46)): put('perc', BALAI, k + q, v * (.5 if leger else .8), .1, hum())   # le 3-3-4 du coupé décalé, tout doux
+    for q in range(16): put('perc', SHAKE, k + q, (.13 if q % 4 == 2 else .07 if q % 2 == 0 else .045) * rng.uniform(.8, 1.1), .35, hum() + (.012 if q % 2 else 0))
+    for q, s, v in ((2, CS, .1), (4, CL, .2), (7, CO, .22), (11, CS, .1), (14, CO, .22), (15, CO, .13)): put('perc', s, k + q, v, -.4, hum())
+    if sec in (1, 3):
+        for q in (0, 3, 6, 10, 12): put('perc', BOIS, k + q, .05, -.25, hum(.003))
+    for q, o, d, v in ((0, 0, 5, .9), (6, 7 if r < 45 else -5, 3, .55), (8, 0, 3, .6), (12, 12 if r < 45 else 7, 3, .5)): put('bass', bass(r + o - (12 if r + o > 55 else 0), round(d * S, 3)), k + q, v)
+    for q, i in GUIT: put('gtr', guitare(c[i], .9), k + q, (.34 if q in (0, 6, 12) else .26) * rng.uniform(.88, 1.05), -.35, hum())
+    for i, n in enumerate(c[:3]): put('pad', pad(n, round(16 * S + .5, 3)), k, .07, (-.5, 0, .5)[i])
+    if sec in (0, 2) and bar % 8 < 6 or sec == 3:
+        for q, m in KORA[bar % 4] if TOURNES[(bar // 4) % 2 if sec in (1, 3) else 0] is TOURNES[0] else KORB[bar % 4]: put('kora', kora(m), k + q, .2 * rng.uniform(.8, 1.05), .3, hum(.01))
+    if sec in (1, 2):
+        for q, m in (BALA[bar % 4] if TOURNES[(bar // 4) % 2 if sec == 1 else 0] is TOURNES[0] else [(q, m - 12) for q, m in KORB[bar % 4]]): put('bala', balafon(m), k + q, .2 * rng.uniform(.85, 1.05), -.1, hum(.008))
+# — mixage : rond, aucun aigu qui pique, un peu de salle —
+t = T(1.2); IR = np.stack([filt(rng.normal(size=len(t)), 'bandpass', [300, 4200]) * np.exp(-t * 5) for _ in '12'], 1); IR /= np.sqrt((IR ** 2).sum(0))
+for k, v in {'perc': .72, 'bass': .27, 'gtr': 1.9, 'kora': 4.2, 'bala': 1.7, 'pad': .8}.items(): buses[k] *= v   # l'équilibre : les cordes devant, la basse en dessous
+send = buses['kora'] * .4 + buses['bala'] * .32 + buses['gtr'] * .22 + buses['perc'] * .05; wet = np.stack([fftconvolve(send[:, i], IR[:, i])[:N] for i in (0, 1)], 1)
+d = int(3 * S * SR); echo = np.zeros((N, 2)); echo[d:] = buses['kora'][:-d, ::-1] * .22
+mix = buses['perc'] + buses['bass'] + buses['gtr'] + buses['kora'] + buses['bala'] + buses['pad'] + wet + echo
+mix = np.stack([filt(filt(mix[:, i], 'highpass', 38), 'lowpass', 9500, 1) for i in (0, 1)], 1); mix = mix / np.abs(mix).max() * .82
+rms = lambda x: 20 * np.log10(np.sqrt((x[LOOP:2 * LOOP] ** 2).mean()) + 1e-9); print({k: round(rms(v), 1) for k, v in buses.items()})
+marge = int(.12 * SR); out = mix[LOOP - marge:2 * LOOP + marge].astype('<f4')
+subprocess.run(['ffmpeg', '-loglevel', 'error', '-y', '-f', 'f32le', '-ar', str(SR), '-ac', '2', '-i', '-', '-af', 'alimiter=limit=0.7:level=false', '-c:a', 'libmp3lame', '-b:a', '64k', '-joint_stereo', '1', 'src/client/assets/musique.mp3'], input=out.tobytes(), check=True)
+print('boucle', LOOP / SR, 's')

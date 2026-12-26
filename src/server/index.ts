@@ -17,6 +17,13 @@ app.get('/api/rooms', async (_q, r) => {
   const l = await matchMaker.query({ name: 'woyo', private: false, locked: false });
   r.json(l.filter((x) => x.clients < x.maxClients).slice(0, 30).map((x) => ({ code: x.roomId, players: x.clients, max: x.maxClients, map: x.metadata?.map ?? '' })));
 });
+/** Qui est là, en ce moment : ceux des salons, plus ceux des menus et de l'entraînement, qui font signe toutes les 15 s avec un numéro tiré au hasard, oublié aussitôt. */
+const signes = new Map<string, number>();
+app.post('/api/en-ligne', express.json({ limit: '200b' }), async (q, r) => {
+  const now = Date.now(), id = q.body?.id; for (const [k, t] of signes) if (now - t > 40000) signes.delete(k);
+  if (typeof id === 'string' && /^[a-z0-9]{8,16}$/.test(id)) { if (q.body.bye) signes.delete(id); else if (signes.size < 5000) signes.set(id, now); }
+  const l = await matchMaker.query({ name: 'woyo' }).catch(() => []); r.json({ n: signes.size + l.reduce((a, x) => a + x.clients, 0) });
+});
 /* — Krikas — Le code voyage dans le corps de la requête, jamais dans l'adresse. */
 const essais = new Map<string, { n: number; t: number }>();
 /** Au plus `max` appels par adresse et par quart d'heure. Large : à Abidjan, beaucoup de téléphones partagent la même adresse. */
@@ -32,7 +39,7 @@ app.use('/api', ((_e, _q, r, _n) => { r.status(400).json({ err: 'Demande illisib
 const web = path.resolve('dist/client');
 if (existsSync(web)) app.use(express.static(web, { setHeaders: (r, f) => { if (f.includes(`${path.sep}assets${path.sep}`)) r.setHeader('Cache-Control', 'public, max-age=31536000, immutable'); } }));
 
-const server = new Server({ transport: new WebSocketTransport({ server: createServer(app), maxPayload: 8 * 1024 }), greet: false });
+const server = new Server({ transport: new WebSocketTransport({ server: createServer(app), maxPayload: 8 * 1024, /* un wifi qui s'étouffe quelques secondes ne doit pas faire perdre le salon */ pingInterval: 3000, pingMaxRetries: 5 }), greet: false });
 server.define('woyo', WoyoRoom);
 await Promise.race([pret, new Promise((r) => setTimeout(r, 5000))]);
 await server.listen(port);

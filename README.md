@@ -46,6 +46,12 @@ Les manawa (aides maçons) montent l’attiéké aux chefs maçons, tout en haut
 
 - La liste des minijeux est dans `src/shared/minis.ts`.
 
+## La gare (salon)
+On y attend en jouant : chaque cercle est un vote, la tantie donne un cornet d’alloco, le ballon ne peut pas entrer dans un cercle.
+- Règles : `src/shared/gare/`. Décor : `src/client/render/gare.ts`. Test : `npx tsx tests/gare.test.ts`.
+- Une coupure de réseau garde la place du joueur ; la reconnexion est automatique (`src/client/net/session.ts`).
+- `/?salon=CODE` ouvre l’invitation, code déjà rempli. `POST /api/en-ligne` compte les joueurs connectés.
+
 ## Écran et son
 - **Paysage** : `src/client/core/view.ts` demande de tourner le téléphone au lancement d’une partie, et bloque le zoom de Safari. Mesurer l’écran avec `view`, jamais avec `innerWidth`.
 - **HUD commun** : `src/client/ui/hudkit.tsx` (bandeau du haut et boutons ronds).

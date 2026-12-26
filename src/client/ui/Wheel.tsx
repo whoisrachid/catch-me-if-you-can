@@ -13,16 +13,27 @@ const pick = (kind: WheelKind, i: number) => { act({ a: kind === 'emotes' ? 'emo
 
 /** Bouton de la roulette : appuyer, glisser, relâcher. Un simple appui la laisse ouverte. */
 export function WheelButton({ kind, icon, label }: { kind: WheelKind; icon: string; label: string }) {
-  const at = useRef<{ id: number; x: number; y: number; was: boolean } | null>(null), on = useStore((s) => s.wheel?.kind === kind);
+  const at = useRef<{ id: number; x: number; y: number; t: number; was: boolean } | null>(null), on = useStore((s) => s.wheel?.kind === kind);
   const stop = () => { at.current = null; set({ wheel: null }); };
+  /** Fin du geste, d'où qu'elle vienne : on choisit la phrase visée, sinon la roulette reste ouverte et se touche. */
+  const fini = () => { const o = at.current, w = get().wheel; if (!o) return; at.current = null; if (w && w.i >= 0) pick(kind, w.i); else set({ wheel: o.was ? null : { kind, i: -1, open: true } }); };
+  // Safari sur iPhone oublie parfois de dire que le doigt est levé (notification, geste du système, bouton redessiné) : on l'apprend autrement, et rien ne reste figé
+  const F = useRef({ fini, stop }); F.current = { fini, stop };
+  useEffect(() => {
+    if (!on) { at.current = null; return; }
+    const id = () => at.current?.id, up = (e: PointerEvent) => { if (id() === e.pointerId) F.current.fini(); }, gone = (e: PointerEvent) => { if (id() === e.pointerId) F.current.stop(); }, leve = (e: TouchEvent) => { if (at.current && !e.touches.length) setTimeout(() => F.current.fini(), 0); }, cache = () => { if (at.current) F.current.stop(); };
+    addEventListener('pointerup', up); addEventListener('pointercancel', gone); addEventListener('touchend', leve, true); addEventListener('touchcancel', leve, true); addEventListener('blur', cache); document.addEventListener('visibilitychange', cache);
+    // un doigt vraiment posé bouge ou se lève : au bout de quatre secondes sans choix, elle s'ouvre pour de bon et se referme seule
+    const k = setInterval(() => { const o = at.current; if (o && (get().wheel?.i ?? -1) < 0 && performance.now() - o.t > 4000) F.current.fini(); }, 500);
+    return () => { clearInterval(k); removeEventListener('pointerup', up); removeEventListener('pointercancel', gone); removeEventListener('touchend', leve, true); removeEventListener('touchcancel', leve, true); removeEventListener('blur', cache); document.removeEventListener('visibilitychange', cache); };
+  }, [on]);
+  useEffect(() => () => { if (at.current) F.current.stop(); }, []);
   return <button type="button" aria-label={label} aria-expanded={on} className={`btn quiet round ${on ? 'on' : ''}`} onPointerDown={(e) => {
-    e.preventDefault(); if (at.current) return; (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId); at.current = { id: e.pointerId, x: e.clientX, y: e.clientY, was: get().wheel?.kind === kind }; set({ wheel: { kind, i: -1, open: false } });
+    e.preventDefault(); if (at.current && at.current.id === e.pointerId) return; try { (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId); } catch { /* doigt déjà levé */ } at.current = { id: e.pointerId, x: e.clientX, y: e.clientY, t: performance.now(), was: get().wheel?.kind === kind }; set({ wheel: { kind, i: -1, open: false } });
   }} onPointerMove={(e) => {
     const o = at.current; if (!o || o.id !== e.pointerId) return; const [x, y] = local(e.clientX - o.x, e.clientY - o.y), i = Math.hypot(x, y) < DEAD ? -1 : (Math.round(Math.atan2(x, -y) / (Math.PI / 4)) + 8) % 8, w = get().wheel;
     if (w && w.i !== i) { set({ wheel: { ...w, i } }); if (i >= 0) navigator.vibrate?.(8); }
-  }} onPointerUp={(e) => {
-    const o = at.current, w = get().wheel; if (!o || o.id !== e.pointerId) return; at.current = null; if (w && w.i >= 0) pick(kind, w.i); else set({ wheel: o.was ? null : { kind, i: -1, open: true } });
-  }} onPointerCancel={stop}><Icon i={icon} /></button>;
+  }} onPointerUp={(e) => { if (at.current?.id === e.pointerId) fini(); }} onPointerCancel={stop}><Icon i={icon} /></button>;
 }
 
 /** La roulette, au centre. Pendant qu'on glisse, elle ne capte rien : le joystick et la caméra restent actifs. */

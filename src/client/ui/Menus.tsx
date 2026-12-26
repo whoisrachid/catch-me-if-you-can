@@ -14,6 +14,7 @@ import { face, panelArt, softArt, type GameId } from './art';
 import { BORO_RULES } from './BoroHud';
 import { Keys, VoiceBox } from './Hud';
 import { Btn, Icon } from './kit';
+import { ouvreAide } from './Aide';
 import { Coin, Missions, Purse, nb } from './Shop';
 import { THUMBS } from './thumbs';
 import { skinOf } from '../../shared/krikas';
@@ -49,9 +50,9 @@ export function MapPick({ value, onPick, locked }: { value: string; onPick: (id:
 }
 /** L'accueil : une seule grande action, deux petites, et les réglages rangés dans un coin. */
 export function Menu() {
-  const err = useStore((s) => s.error), busy = useStore((s) => s.busy), name = useStore((s) => s.name), look = useStore((s) => s.look);
+  const err = useStore((s) => s.error), busy = useStore((s) => s.busy), name = useStore((s) => s.name), look = useStore((s) => s.look), n = useStore((s) => s.enLigne);
   return <main className="home"><Logo /><nav className="corner"><Purse open /><button type="button" className="me" onClick={tap(() => set({ screen: 'look' }))}><img src={face(look)} alt="" /><span>{name || 'Mon perso'}</span></button><Btn kind="quiet" icon="gear" label="Réglages" onClick={() => set({ settingsOpen: true })} /><Btn kind="quiet" icon="info" label="Crédits" onClick={() => set({ credits: true })} /></nav>
-    <nav className="go">{(busy || err) && <p className={`note ${err ? 'bad' : ''}`} role={err ? 'alert' : undefined}>{err ?? busy}</p>}
+    <nav className="go">{(busy || err) && <p className={`note ${err ? 'bad' : ''}`} role={err ? 'alert' : undefined}>{err ?? busy}</p>}{n !== null && <p className="enligne" role="status">{n} joueur{n > 1 ? 's' : ''} en ligne</p>}
       {__SOLO__ ? <Btn kind="main" icon="play" className="play" onClick={() => set({ screen: 'solo', error: null })}>Jouer</Btn> : <><Btn kind="main" icon="play" className="play" disabled={!!busy} onClick={() => goOnline('quick')}>Jouer en ligne</Btn><div className="two"><Btn icon="users" disabled={!!busy} onClick={() => set({ screen: 'join', error: null })}>Entre amis</Btn><Btn icon="bot" onClick={() => set({ screen: 'solo', error: null })}>S’entraîner</Btn></div></>}
       <footer className="sign">Jeu fait par <b>@supranegus</b></footer></nav></main>;
 }
@@ -68,7 +69,8 @@ export function Solo() {
     <footer className="foot"><Btn icon="info" onClick={() => setRules(true)}>Règles</Btn><Btn kind="main" icon="play" onClick={() => (g === 'cache' ? setStep(1) : startSolo(null))}>Jouer</Btn><Btn icon="bot" label="Changer le nombre de bots" onClick={() => set({ bots: BOTS[(BOTS.indexOf(bots) + 1) % BOTS.length] })}>{`${bots} bots`}</Btn></footer>{rules && <Rules id={g} close={() => setRules(false)} />}</main>;
 }
 export function Join() {
-  const [code, setCode] = useState(''), [rooms, setRooms] = useState<RoomInfo[] | null>(null), err = useStore((s) => s.error), busy = useStore((s) => s.busy);
+  const [code, setCode] = useState(get().invite), [rooms, setRooms] = useState<RoomInfo[] | null>(null), err = useStore((s) => s.error), busy = useStore((s) => s.busy);
+  useEffect(() => set({ invite: '' }), []);
   useEffect(() => { let on = true; const f = () => listRooms().then((r) => on && setRooms(r)).catch(() => on && setRooms([])); f(); const t = setInterval(f, 4000); return () => { on = false; clearInterval(t); }; }, []);
   return <main className="scr"><Soft g="garba" /><Bar t="Entre amis" back={() => set({ screen: 'menu', error: null })} /><div className="in pair friends"><section className="box"><h2>Tes amis</h2><form className="fill" onSubmit={(e) => { e.preventDefault(); if (code.length === 5) void goOnline('join', { code }); }}><p className="lead">On t’a donné un code ? Entre-le ici.</p><div className="join"><input id="code" aria-label="Code de la partie" value={code} maxLength={5} placeholder="CODE" autoComplete="off" autoCapitalize="characters" onChange={(e) => setCode((e.target as HTMLInputElement).value.toUpperCase().replace(/[^A-Z]/g, ''))} /><button className="btn" disabled={code.length !== 5 || !!busy}><span>Entrer</span></button></div>{(err || busy) && <p className={`note ${err ? 'bad' : ''}`} role="alert">{err ?? busy}</p>}</form><Btn kind="main" icon="plus" disabled={!!busy} onClick={() => goOnline('create', { isPrivate: true })}>Créer une partie</Btn></section>
     <section className="box"><h2>Salons publics</h2><div className="fill">{rooms === null ? <p className="lead">Recherche…</p> : rooms.length ? rooms.map((r) => <button type="button" key={r.code} className="room" onClick={() => goOnline('join', { code: r.code })}><b>{r.map}</b><span>{r.players}/{r.max}</span></button>) : <p className="lead">Aucun pour l’instant. Ouvre le premier !</p>}</div><Btn kind="main" icon="plus" disabled={!!busy} onClick={() => goOnline('create', { isPrivate: false })}>Ouvrir un salon</Btn></section></div></main>;
@@ -83,11 +85,11 @@ export function Look() {
 const useHold = () => { const solo = useStore((s) => s.solo); useEffect(() => { const s = game.session as { paused?: boolean } | null; if (solo && s) { s.paused = true; return () => { s.paused = get().paused; }; } }, [solo]); return solo; };
 export function Pause() {
   const solo = useHold(), touch = useStore((s) => s.touch), map = useStore((s) => s.map);
-  return <Pop t="Pause">{!solo && <p className="lead">La partie continue pendant ce temps.</p>}<Btn kind="main" icon="play" onClick={resume}>Reprendre</Btn><div className="two"><Btn icon="gear" onClick={() => set({ settingsOpen: true })}>Réglages</Btn><Btn icon="leave" onClick={home}>Quitter</Btn></div><VoiceBox />{!touch && <Keys mini={isMini(map) ? map : null} />}</Pop>;
+  return <Pop t="Pause">{!solo && <p className="lead">La partie continue pendant ce temps.</p>}<Btn kind="main" icon="play" onClick={resume}>Reprendre</Btn><div className="two"><Btn icon="aide" onClick={() => { set({ paused: false }); ouvreAide(); }}>Règles</Btn><Btn icon="gear" onClick={() => set({ settingsOpen: true })}>Réglages</Btn></div><Btn icon="leave" onClick={home}>Quitter</Btn><VoiceBox />{!touch && <Keys mini={isMini(map) ? map : null} />}</Pop>;
 }
 /** Téléphone debout : la partie attend qu'on le tourne. On ne tourne l'image à sa place que s'il le demande. */
 export function Turn() {
-  useHold(); const code = useStore((s) => s.lobby?.code);
+  useHold(); const code = useStore((s) => (s.lobby?.isPrivate ? s.lobby.code : ''));
   return <div className="turnme" role="dialog" aria-label="Tourne ton téléphone"><Icon i="rotate" s={92} /><h1>Tourne ton téléphone</h1><p>Le jeu se joue à l’horizontale.{code && <> Code du salon : <b>{code}</b></>}</p><p className="hint">Rien ne bouge ? Sur iPhone, ouvre le centre de contrôle et désactive le verrouillage de la rotation (le cadenas).</p><Btn onClick={playSideways}>Jouer sans tourner l’écran</Btn><button type="button" className="link" onClick={tap(home)}>Quitter</button></div>;
 }
 const NAMES = { eco: 'éco', basse: 'basse', moyenne: 'moyenne', haute: 'haute' };

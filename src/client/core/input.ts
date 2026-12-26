@@ -12,7 +12,7 @@ export class Controls {
     addEventListener('mouseup', (e) => { if (e.button === 2) this.aim = false; else this.dragging = false; }); el.addEventListener('contextmenu', (e) => e.preventDefault());
     addEventListener('touchstart', () => { if (!get().touch) set({ touch: true }); }, { passive: true }); addEventListener('keydown', (e) => { if (get().touch && e.code.startsWith('Key') && (e.target as HTMLElement)?.tagName !== 'INPUT') set({ touch: false }); });
     addEventListener('mousemove', (e) => { if ((get().screen === 'game' || get().screen === 'lobby') && (this.locked || this.dragging)) this.look(e.movementX, e.movementY); });
-    document.addEventListener('pointerlockchange', () => { const l = document.pointerLockElement === el; if (this.locked && !l && get().screen === 'game' && !get().typing && !get().result && !get().panel && !get().paused && get().mic !== 'ask') { this.pausedAt = performance.now(); set({ paused: true }); } this.locked = l; });
+    document.addEventListener('pointerlockchange', () => { const l = document.pointerLockElement === el; if (this.locked && !l && get().screen === 'game' && !get().typing && !get().result && !get().panel && !get().paused && !get().aide && get().mic !== 'ask') { this.pausedAt = performance.now(); set({ paused: true }); } this.locked = l; });
   }
   look(dx: number, dy: number, k = 1) { if (Math.abs(dx) > 0.5) this.turnedAt = performance.now(); const s = get().settings, v = 0.0024 * s.sens * k * (this.aim ? 0.5 : 1); this.yaw -= Math.max(-200, Math.min(200, dx)) * v; this.pitch = Math.max(-0.75, Math.min(1.05, this.pitch + dy * v * (s.invert ? -1 : 1))); }
   /** Capture la souris ; si le navigateur refuse, on tourne la caméra en glissant. */
@@ -25,12 +25,13 @@ export class Controls {
     if (e.code === 'Escape') { if (performance.now() - this.pausedAt < 300) return; this.pausedAt = performance.now(); this.release(); set({ paused: !s.paused, panel: null, settingsOpen: false }); return; } if (s.paused || s.result) return; this.keys.add(e.code); const n = /^(Digit|Numpad)([1-8])$/.exec(e.code);
     if (n) { const i = +n[2] - 1; if (s.hud?.me?.q) { if (i < 3) this.act({ a: 'answer', i }); } else if (s.panel === 'phrases') { this.act({ a: 'phrase', i }); set({ panel: null }); } else { this.act({ a: 'emote', i }); set({ panel: null }); } }
     else if (e.code === 'KeyE') this.act({ a: 'use' }); else if (e.code === 'KeyF') this.act({ a: 'alt' }); else if (e.code === 'Space') this.jumpAt = performance.now(); else if (e.code === 'Tab') { if (!gare) set({ board: true }); }
+    else if (e.code === 'KeyH' && !gare) { const h = s.hud, j = !h?.me ? null : h.boro ? 'boro' : h.garba ? 'garba' : h.manawa ? 'manawa' : 'cache'; if (j) set({ aide: j, panel: null }); }
     else if (e.code === 'KeyC' && !s.solo) void voice.hold(true);
     else if (e.code === 'KeyT') set({ panel: s.panel === 'emotes' ? null : 'emotes' }); else if (e.code === 'KeyV') set({ panel: s.panel === 'phrases' ? null : 'phrases' }); else if (e.code === 'Enter' && !s.solo) { e.preventDefault(); set({ typing: true, panel: null }); this.release(); }
   }
   /** Direction voulue dans le monde, selon l'orientation de la caméra. */
   read() {
-    const s = get(); if (s.paused || s.typing || s.result) return { mx: 0, mz: 0, run: false, jump: false }; const k = this.keys, d = (...c: string[]) => c.some((x) => k.has(x)) ? 1 : 0;
+    const s = get(); if (s.paused || s.typing || s.result || s.aide || (s.settingsOpen && s.screen === 'lobby')) return { mx: 0, mz: 0, run: false, jump: false }; const k = this.keys, d = (...c: string[]) => c.some((x) => k.has(x)) ? 1 : 0;
     const f = d('KeyW', 'ArrowUp') - d('KeyS', 'ArrowDown') - this.joy.y, r = d('KeyD', 'ArrowRight') - d('KeyA', 'ArrowLeft') + this.joy.x, S = Math.sin(this.yaw), C = Math.cos(this.yaw), l = Math.hypot(f, r), n = l > 0.15 ? 1 / l : 0;
     const jump = performance.now() - this.jumpAt < 120; if (jump) this.jumpAt = 0; return { mx: (S * f - C * r) * n, mz: (C * f + S * r) * n, run: !!d('ShiftLeft', 'ShiftRight') || this.touchRun, jump };
   }
